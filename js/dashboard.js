@@ -1,52 +1,170 @@
-import { fetchAllResults, mergeImportedResults } from './api.js';
+import {
+  fetchAllResults,
+  mergeImportedResults,
+  downloadLocalResults,
+  deleteLocalResult,
+  clearAllLocalResults,
+  getRowKey
+} from './api.js';
 
 const filterStudent = document.getElementById('filter-student');
+const filterTest = document.getElementById('filter-test');
 const filterPeriod = document.getElementById('filter-period');
 const printBtn = document.getElementById('print-btn');
 const importBtn = document.getElementById('import-btn');
 const importInput = document.getElementById('import-input');
+const backupBtn = document.getElementById('backup-btn');
+const clearBtn = document.getElementById('clear-btn');
+
+const noteInput = document.getElementById('teacher-note-input');
+const notePrint = document.getElementById('teacher-note-print');
+const noteBox = document.getElementById('note-box');
+
+const detailModal = document.getElementById('detail-modal');
+const modalClose = document.getElementById('modal-close');
+const modalTitle = document.getElementById('modal-title');
+const modalSubtitle = document.getElementById('modal-subtitle');
+const modalBody = document.getElementById('modal-body');
 
 let allRows = [];
+let testIndexMap = {};
+let testCache = {};
+let scoreChart = null;
+let tagChart = null;
 
-async function init() {
-  allRows = await fetchAllResults();
-
-  const studentIds = [...new Set(allRows.map((r) => r.studentId).filter(Boolean))].sort();
-  studentIds.forEach((id) => {
-    const opt = document.createElement('option');
-    opt.value = id;
-    opt.textContent = id;
-    filterStudent.appendChild(opt);
-  });
-
-  render();
+function toScale10(r) {
+  const total = Number(r.total);
+  return total > 0 ? (Number(r.score) / total) * 10 : 0;
 }
 
-function render() {
-  const sid = filterStudent.value;
-  const period = filterPeriod.value;
-  const now = Date.now();
+function renderMath(el) {
+  if (window.renderMathInElement) {
+    window.renderMathInElement(el, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false }
+      ]
+    });
+  }
+}
 
-  const filtered = allRows.filter((row) => {
-    if (sid && row.studentId !== sid) return false;
-    const t = new Date(row.timestamp).getTime();
-    if (period === 'week' && now - t > 7 * 86400000) return false;
-    if (period === 'month' && now - t > 30 * 86400000) return false;
-    return true;
+async function loadTestIndex() {
+  try {
+    const res = await fetch('./tests/index.json');
+    const list = await res.json();
+    list.forEach((t) => {
+      testIndexMap[t.testId] = t.file;
+    });
+  } catch {
+    testIndexMap = {};
+  }
+}
+
+async function getTestData(testId) {
+  if (testCache[testId]) return testCache[testId];
+  const file = testIndexMap[testId];
+  if (!file) return null;
+  try {
+    const res = await fetch(file);
+    const data = await res.json();
+    testCache[testId] = data;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function populateFilters() {
+  const prevSid = filterStudent.value;
+  const prevTid = filterTest.value;
+
+  const studentMap = new Map();
+  const testMap = new Map();
+  allRows.forEach((r) => {
+    if (r.studentId) {
+      const existing = studentMap.get(r.studentId);
+      if (!existing || r.studentName) studentMap.set(r.studentId, r.studentName || '');
+    }
+    if (r.testId) {
+      testMap.set(r.testId, r.testTitle || r.testId);
+    }
   });
 
-  const periodLabel =
-    period === 'week' ? '7 ngày gần nhất' : period === 'month' ? '30 ngày gần nhất' : 'Toàn bộ thời gian';
-  document.getElementById('report-subtitle').textContent =
-    `Đối tượng: ${sid || 'Tất cả học sinh'} • Kỳ báo cáo: ${periodLabel} • Xuất ngày ${new Date().toLocaleDateString('vi-VN')}`;
+  filterStudent.innerHTML = '<option value="">Tất cả học sinh</option>';
+  [...studentMap.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .forEach(([id, name]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = name ? `${id} — ${name}` : id;
+      filterStudent.appendChild(opt);
+    });
 
-  document.getElementById('kpi-count').textContent = filtered.length;
+  filterTest.innerHTML = '<option value="">Tất cả bài kiểm tra</option>';
+  [...testMap.entries()].forEach(([id, title]) => {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = `${title} (${id})`;
+    filterTest.appendChild(opt);
+  });
 
-  const avg = filtered.length
-    ? filtered.reduce((sum, r) => sum + (Number(r.total) ? (Number(r.score) / Number(r.total)) * 10 : 0), 0) / filtered.length
-    : 0;
-  document.getElementById('kpi-avg').textContent = avg.toFixed(1);
+  filterStudent.value = studentMap.has(prevSid) ? prevSid : '';
+  filterTest.value = testMap.has(prevTid) ? prevTid : '';
+}
 
+function getPreviousPeriodAvg(sid, tid, period, now) {
+  if (period !== 'week' && period !== 'month') return null;
+  const days = period === 'week' ? 7 : 30;
+  const ms = days * 86400000;
+  const prevRows = allRows.filter((r) => {
+    if (sid && r.studentId !== sid) return false;
+    if (tid && r.testId !== tid) return false;
+    const diff = now - new Date(r.timestamp).getTime();
+    return diff > ms && diff <= 2 * ms;
+  });
+  if (!prevRows.length) return null;
+  return prevRows.reduce((s, r) => s + toScale10(r), 0) / prevRows.length;
+}
+
+function renderCharts(filtered) {
+  // 1. Line Chart: xu hướng điểm số theo thời gian
+  const chrono = [...filtered].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const lineLabels = chrono.map((r) => {
+    const d = new Date(r.timestamp).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+    return `${d} (${r.testId})`;
+  });
+  const lineData = chrono.map((r) => Number(toScale10(r).toFixed(2)));
+
+  if (scoreChart) scoreChart.destroy();
+  const scoreCtx = document.getElementById('score-chart').getContext('2d');
+  scoreChart = new Chart(scoreCtx, {
+    type: 'line',
+    data: {
+      labels: lineLabels,
+      datasets: [
+        {
+          label: 'Điểm (thang 10)',
+          data: lineData,
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37, 99, 235, 0.12)',
+          fill: true,
+          tension: 0.25,
+          pointRadius: 4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 10, ticks: { stepSize: 2 } }
+      }
+    }
+  });
+
+  // 2. Horizontal Bar Chart: chuyên đề hay sai nhất
   const tagCounts = {};
   filtered.forEach((r) => {
     if (!r.wrongTags) return;
@@ -58,34 +176,212 @@ function render() {
         tagCounts[tag] = (tagCounts[tag] || 0) + 1;
       });
   });
-  const topWeak = Object.entries(tagCounts).sort((a, b) => b[1] - a[1])[0];
-  document.getElementById('kpi-weak').textContent = topWeak ? `${topWeak[0]} (${topWeak[1]} lần)` : '—';
 
+  const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+  if (tagChart) tagChart.destroy();
+  const tagCtx = document.getElementById('tag-chart').getContext('2d');
+  tagChart = new Chart(tagCtx, {
+    type: 'bar',
+    data: {
+      labels: sortedTags.length ? sortedTags.map((t) => t[0]) : ['Chưa có lỗi sai'],
+      datasets: [
+        {
+          label: 'Số lần sai',
+          data: sortedTags.length ? sortedTags.map((t) => t[1]) : [0],
+          backgroundColor: sortedTags.length ? '#ef4444' : '#cbd5e1',
+          borderRadius: 6
+        }
+      ]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, ticks: { precision: 0 } }
+      }
+    }
+  });
+}
+
+async function openDetailModal(row) {
+  const dateStr = new Date(row.timestamp).toLocaleString('vi-VN');
+  modalTitle.textContent = `${row.testTitle} — ${row.score}/${row.total}`;
+  modalSubtitle.textContent = `Mã HS: ${row.studentId}${row.studentName ? ' (' + row.studentName + ')' : ''} • Nộp lúc ${dateStr}`;
+
+  let parsedAnswers = {};
+  try {
+    parsedAnswers = typeof row.answersJson === 'string' ? JSON.parse(row.answersJson) : (row.answers || {});
+  } catch {
+    parsedAnswers = {};
+  }
+
+  const testData = await getTestData(row.testId);
+  const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  if (testData && Array.isArray(testData.questions)) {
+    modalBody.innerHTML = testData.questions
+      .map((q, idx) => {
+        const picked = parsedAnswers[q.id];
+        const isCorrect = q.type === 'mcq' ? picked === q.answer : false;
+        const pickedText =
+          q.type === 'mcq' && picked !== null && picked !== undefined && q.options[picked] !== undefined
+            ? `<strong>${labels[picked]}.</strong> ${q.options[picked]}`
+            : '<em>Chưa chọn</em>';
+        const correctText =
+          q.type === 'mcq' && q.options[q.answer] !== undefined
+            ? `<strong>${labels[q.answer]}.</strong> ${q.options[q.answer]}`
+            : String(q.answer ?? '');
+
+        return `
+        <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="padding: 14px;">
+          <div><strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> ${q.tag ? `<span class="badge">${q.tag}</span>` : ''}</div>
+          <div style="margin: 6px 0;">${q.question}</div>
+          <div style="font-size: 13px;">HS chọn: ${pickedText}</div>
+          ${!isCorrect ? `<div style="font-size: 13px; margin-top: 2px;">Đáp án đúng: ${correctText}</div>` : ''}
+          ${q.explanation ? `<div class="muted" style="font-size: 13px; margin-top: 4px;"><em>Giải thích:</em> ${q.explanation}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    renderMath(modalBody);
+  } else {
+    const entries = Object.entries(parsedAnswers);
+    modalBody.innerHTML = entries.length
+      ? `<table><thead><tr><th>Câu hỏi</th><th>Đáp án HS chọn</th></tr></thead><tbody>${entries
+          .map(([k, v]) => `<tr><td>${k}</td><td>${v === null ? 'Bỏ trống' : v}</td></tr>`)
+          .join('')}</tbody></table>`
+      : '<p class="muted">Không có dữ liệu chi tiết từng câu cho bài làm này.</p>';
+  }
+
+  detailModal.classList.remove('hidden');
+}
+
+function render() {
+  const sid = filterStudent.value;
+  const tid = filterTest.value;
+  const period = filterPeriod.value;
+  const now = Date.now();
+
+  const filtered = allRows.filter((row) => {
+    if (sid && row.studentId !== sid) return false;
+    if (tid && row.testId !== tid) return false;
+    const t = new Date(row.timestamp).getTime();
+    if (period === 'week' && now - t > 7 * 86400000) return false;
+    if (period === 'month' && now - t > 30 * 86400000) return false;
+    return true;
+  });
+
+  // Header Meta
+  const studentLabel = sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
+  const periodLabel =
+    period === 'week' ? '7 ngày gần nhất (Tuần)' : period === 'month' ? '30 ngày gần nhất (Tháng)' : 'Toàn bộ thời gian';
+  document.getElementById('report-meta').innerHTML = `
+    <div><strong>Đối tượng:</strong> ${studentLabel}</div>
+    <div><strong>Kỳ báo cáo:</strong> ${periodLabel}</div>
+    <div><strong>Ngày xuất:</strong> ${new Date().toLocaleDateString('vi-VN')}</div>
+  `;
+
+  // KPIs
+  document.getElementById('kpi-count').textContent = filtered.length;
+
+  const scores10 = filtered.map(toScale10);
+  const avg = scores10.length ? scores10.reduce((a, b) => a + b, 0) / scores10.length : 0;
+  document.getElementById('kpi-avg').textContent = avg.toFixed(1);
+
+  const deltaEl = document.getElementById('kpi-delta');
+  const prevAvg = getPreviousPeriodAvg(sid, tid, period, now);
+  if (prevAvg !== null && scores10.length) {
+    const diff = avg - prevAvg;
+    const sign = diff >= 0 ? '▲ +' : '▼ ';
+    deltaEl.textContent = `${sign}${diff.toFixed(1)} so với kỳ trước`;
+    deltaEl.className = `delta ${diff >= 0 ? 'up' : 'down'}`;
+  } else {
+    deltaEl.textContent = '';
+    deltaEl.className = 'delta';
+  }
+
+  document.getElementById('kpi-minmax').textContent = scores10.length
+    ? `${Math.max(...scores10).toFixed(1)} / ${Math.min(...scores10).toFixed(1)}`
+    : '—';
+
+  const sumScore = filtered.reduce((s, r) => s + Number(r.score || 0), 0);
+  const sumTotal = filtered.reduce((s, r) => s + Number(r.total || 0), 0);
+  const acc = sumTotal > 0 ? Math.round((sumScore / sumTotal) * 100) : 0;
+  document.getElementById('kpi-acc').textContent = `${acc}%`;
+
+  // Charts
+  renderCharts(filtered);
+
+  // Table
   const tbody = document.getElementById('table-body');
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="muted">Chưa có dữ liệu trong khoảng thời gian này.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered
-    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-    .map((r) => {
+  const sortedDesc = [...filtered].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  tbody.innerHTML = sortedDesc
+    .map((r, idx) => {
       const dateStr = new Date(r.timestamp).toLocaleDateString('vi-VN');
+      const key = getRowKey(r);
+      const scale10 = toScale10(r).toFixed(1);
       return `
-      <tr>
+      <tr class="clickable" data-idx="${idx}">
         <td>${dateStr}</td>
-        <td><strong>${r.studentId}</strong></td>
+        <td><strong>${r.studentId}</strong>${r.studentName ? `<div class="muted" style="font-size:12px;">${r.studentName}</div>` : ''}</td>
         <td>${r.testTitle}</td>
-        <td>${r.score}/${r.total}</td>
+        <td><strong>${scale10}</strong> <span class="muted">(${r.score}/${r.total})</span></td>
         <td>${r.wrongTags || '—'}</td>
+        <td class="no-print">
+          <button type="button" class="danger btn-sm delete-row-btn" data-key="${encodeURIComponent(key)}">Xóa</button>
+        </td>
       </tr>`;
     })
     .join('');
+
+  tbody.querySelectorAll('tr.clickable').forEach((tr) => {
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('.delete-row-btn')) return;
+      const idx = Number(tr.dataset.idx);
+      openDetailModal(sortedDesc[idx]);
+    });
+  });
+
+  tbody.querySelectorAll('.delete-row-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!confirm('Xóa bài làm này khỏi máy?')) return;
+      const key = decodeURIComponent(btn.dataset.key);
+      allRows = deleteLocalResult(key);
+      populateFilters();
+      render();
+    });
+  });
 }
 
+// Đồng bộ ô nhận xét GV sang bản in PDF
+noteInput.addEventListener('input', () => {
+  const val = noteInput.value.trim();
+  notePrint.textContent = val;
+  noteBox.classList.toggle('empty-note', !val);
+});
+
 filterStudent.addEventListener('change', render);
+filterTest.addEventListener('change', render);
 filterPeriod.addEventListener('change', render);
 printBtn.addEventListener('click', () => window.print());
+backupBtn.addEventListener('click', () => downloadLocalResults('', true));
+
+clearBtn.addEventListener('click', () => {
+  if (!allRows.length) return;
+  if (!confirm('Xóa toàn bộ dữ liệu bài làm đang lưu trên trình duyệt này? (Nên bấm Backup trước)')) return;
+  clearAllLocalResults();
+  allRows = [];
+  populateFilters();
+  render();
+});
 
 importBtn.addEventListener('click', () => importInput.click());
 
@@ -109,8 +405,21 @@ importInput.addEventListener('change', async (e) => {
   importInput.value = '';
   alert(`Đã nhập thêm ${totalAdded} bài làm mới (tự động bỏ qua bài trùng).`);
 
-  filterStudent.innerHTML = '<option value="">Tất cả học sinh</option>';
-  await init();
+  allRows = await fetchAllResults();
+  populateFilters();
+  render();
 });
+
+modalClose.addEventListener('click', () => detailModal.classList.add('hidden'));
+detailModal.addEventListener('click', (e) => {
+  if (e.target === detailModal) detailModal.classList.add('hidden');
+});
+
+async function init() {
+  await loadTestIndex();
+  allRows = await fetchAllResults();
+  populateFilters();
+  render();
+}
 
 init();

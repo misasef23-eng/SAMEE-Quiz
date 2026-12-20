@@ -10,6 +10,10 @@ function saveLocal(list) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
 }
 
+export function getRowKey(r) {
+  return `${r.timestamp}_${r.studentId}_${r.testId}`;
+}
+
 export async function submitResult(payload) {
   if (CONFIG.STORAGE_MODE === 'local') {
     const current = getLocal();
@@ -41,8 +45,8 @@ export async function fetchAllResults() {
   return json.ok ? json.data : [];
 }
 
-// Học sinh bấm để tải file .json gửi cho GV
-export function downloadLocalResults(studentId = '') {
+// Học sinh tải file kết quả hoặc GV tải file backup toàn bộ (.json)
+export function downloadLocalResults(studentId = '', isBackup = false) {
   const all = getLocal();
   const data = studentId ? all.filter((r) => r.studentId === studentId) : all;
   if (!data.length) {
@@ -54,8 +58,9 @@ export function downloadLocalResults(studentId = '') {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   const dateTag = new Date().toISOString().slice(0, 10);
+  const prefix = isBackup ? 'samee-quiz-backup' : `samee-quiz-${studentId || 'hoc-sinh'}`;
   a.href = url;
-  a.download = `samee-quiz-${studentId || 'hoc-sinh'}-${dateTag}.json`;
+  a.download = `${prefix}-${dateTag}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -63,12 +68,12 @@ export function downloadLocalResults(studentId = '') {
 // GV nhập 1 hoặc nhiều file .json, tự động lọc trùng bài đã có
 export function mergeImportedResults(incomingList) {
   const current = getLocal();
-  const seen = new Set(current.map((r) => `${r.timestamp}_${r.studentId}_${r.testId}`));
+  const seen = new Set(current.map(getRowKey));
 
   let added = 0;
   incomingList.forEach((item) => {
     if (!item || !item.timestamp || !item.studentId || !item.testId) return;
-    const key = `${item.timestamp}_${item.studentId}_${item.testId}`;
+    const key = getRowKey(item);
     if (!seen.has(key)) {
       seen.add(key);
       current.push(item);
@@ -78,4 +83,15 @@ export function mergeImportedResults(incomingList) {
 
   saveLocal(current);
   return { added, total: current.length };
+}
+
+export function deleteLocalResult(rowKey) {
+  const current = getLocal();
+  const next = current.filter((r) => getRowKey(r) !== rowKey);
+  saveLocal(next);
+  return next;
+}
+
+export function clearAllLocalResults() {
+  localStorage.removeItem(LOCAL_KEY);
 }

@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SAMEE Quiz — Dashboard Tổng kết</title>
   <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div class="container">
+    <!-- Thanh điều khiển (ẩn khi in PDF) -->
     <div class="card no-print">
       <div class="row" style="justify-content: space-between;">
         <h2 style="margin: 0;">SAMEE Quiz — Dashboard</h2>
@@ -15,14 +20,20 @@
           <a href="./index.html" class="muted">← Trang làm bài</a>
           <input type="file" id="import-input" accept=".json" multiple hidden />
           <button id="import-btn" type="button" class="secondary">Nhập dữ liệu HS</button>
+          <button id="backup-btn" type="button" class="secondary">Backup (.json)</button>
+          <button id="clear-btn" type="button" class="danger">Xóa hết</button>
           <button id="print-btn" type="button">Xuất PDF</button>
         </div>
       </div>
 
-      <div class="grid-2" style="margin-top: 16px;">
+      <div class="grid-3" style="margin-top: 16px;">
         <div>
           <label for="filter-student">Lọc theo mã học sinh</label>
           <select id="filter-student"><option value="">Tất cả học sinh</option></select>
+        </div>
+        <div>
+          <label for="filter-test">Lọc theo bài kiểm tra</label>
+          <select id="filter-test"><option value="">Tất cả bài kiểm tra</option></select>
         </div>
         <div>
           <label for="filter-period">Khoảng thời gian</label>
@@ -35,37 +46,97 @@
       </div>
     </div>
 
+    <!-- Khu vực Báo cáo (hiển thị & in PDF) -->
     <div class="card" id="report-area">
-      <h2 id="report-title" style="margin-top: 0;">SAMEE Quiz — Báo cáo tiến độ học tập</h2>
-      <p class="muted" id="report-subtitle"></p>
+      <div class="report-header">
+        <div>
+          <div class="report-brand">SAMEE Quiz</div>
+          <div style="font-weight: 600; font-size: 16px; margin-top: 2px;">Báo cáo tiến độ học tập</div>
+        </div>
+        <div class="report-meta" id="report-meta"></div>
+      </div>
 
+      <!-- KPI Cards -->
       <div class="kpi-grid">
         <div class="kpi">
           <div class="muted">Số bài đã làm</div>
           <div class="val" id="kpi-count">0</div>
         </div>
         <div class="kpi">
-          <div class="muted">Điểm trung bình (thang 10)</div>
+          <div class="muted">Điểm TB (thang 10)</div>
           <div class="val" id="kpi-avg">0.0</div>
+          <div class="delta" id="kpi-delta"></div>
         </div>
         <div class="kpi">
-          <div class="muted">Chuyên đề hay sai nhất</div>
-          <div class="val" id="kpi-weak" style="font-size: 16px;">—</div>
+          <div class="muted">Cao nhất / Thấp nhất</div>
+          <div class="val" id="kpi-minmax" style="font-size: 20px;">—</div>
+        </div>
+        <div class="kpi">
+          <div class="muted">Tỷ lệ câu đúng</div>
+          <div class="val" id="kpi-acc">0%</div>
         </div>
       </div>
 
+      <!-- Charts -->
+      <div class="charts-grid">
+        <div class="chart-box">
+          <h4>Xu hướng điểm số (thang 10)</h4>
+          <div class="chart-wrap">
+            <canvas id="score-chart"></canvas>
+          </div>
+        </div>
+        <div class="chart-box">
+          <h4>Chuyên đề hay sai nhất</h4>
+          <div class="chart-wrap">
+            <canvas id="tag-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng chi tiết -->
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <strong style="font-size: 15px;">Lịch sử bài làm</strong>
+        <span class="muted no-print" style="font-size: 12px;">Bấm vào từng dòng để xem chi tiết câu làm</span>
+      </div>
       <table>
         <thead>
           <tr>
             <th>Ngày</th>
-            <th>Mã HS</th>
+            <th>Học sinh</th>
             <th>Bài kiểm tra</th>
             <th>Điểm</th>
             <th>Chuyên đề cần ôn</th>
+            <th class="no-print" style="width: 60px;"></th>
           </tr>
         </thead>
         <tbody id="table-body"></tbody>
       </table>
+
+      <!-- Nhận xét của giáo viên -->
+      <div class="note-box empty-note" id="note-box">
+        <strong>Nhận xét của giáo viên</strong>
+        <textarea
+          id="teacher-note-input"
+          class="no-print"
+          style="margin-top: 8px;"
+          placeholder="Nhập nhận xét ngắn về điểm mạnh, phần cần ôn lại hoặc bài tập về nhà (sẽ tự động in vào báo cáo PDF)..."
+        ></textarea>
+        <div class="note-print-text" id="teacher-note-print"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal xem chi tiết bài làm -->
+  <div id="detail-modal" class="modal-backdrop hidden no-print">
+    <div class="modal">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <div>
+          <h3 id="modal-title" style="margin: 0;">Chi tiết bài làm</h3>
+          <div class="muted" id="modal-subtitle"></div>
+        </div>
+        <button id="modal-close" type="button" class="secondary btn-sm">Đóng</button>
+      </div>
+      <div id="modal-body"></div>
     </div>
   </div>
 
