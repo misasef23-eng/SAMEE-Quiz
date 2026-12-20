@@ -6,7 +6,8 @@ import {
   deleteLocalResult,
   clearAllLocalResults,
   getRowKey,
-  getUserRole
+  getUserRole,
+  getCustomTests
 } from './api.js';
 import { initLayout } from './layout.js';
 
@@ -105,19 +106,31 @@ function renderMath(el) {
 }
 
 async function loadTestIndex() {
+  testMetaMap = {};
   try {
     const res = await fetch(`./tests/index.json?t=${Date.now()}`, { cache: 'no-store' });
-    const list = await res.json();
-    list.forEach((t) => {
-      testMetaMap[t.testId] = t;
-    });
+    if (res.ok) {
+      const list = await res.json();
+      list.forEach((t) => {
+        testMetaMap[t.testId] = t;
+      });
+    }
   } catch {
-    testMetaMap = {};
+    // Fallback to custom tests only
   }
+  getCustomTests().forEach((t) => {
+    testMetaMap[t.testId] = t;
+    testCache[t.testId] = t;
+  });
 }
 
 async function getTestData(testId) {
   if (testCache[testId]) return testCache[testId];
+  const localMatch = getCustomTests().find((t) => t.testId === testId);
+  if (localMatch) {
+    testCache[testId] = localMatch;
+    return localMatch;
+  }
   const meta = testMetaMap[testId];
   if (!meta || !meta.file) return null;
   try {

@@ -8,16 +8,15 @@ const INFO_CONTENT = {
     html: `
       <p><strong>1. Dành cho Học sinh:</strong></p>
       <ul>
-        <li>Chọn vai trò <strong>Học sinh</strong> ở lần truy cập đầu tiên (có thể đổi lại bất cứ lúc nào).</li>
-        <li>Nhập đúng <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>387420489</code>) — hệ thống tự ghi nhớ cho các lần sau.</li>
-        <li>Chọn Khối lớp và Môn học rồi bấm <strong>Làm bài →</strong> để làm bài và xem giải thích chi tiết.</li>
-        <li>Khi cần gửi điểm cho giáo viên, bấm <strong>Chia sẻ kết quả</strong> (hỗ trợ gửi thẳng qua Zalo, Messenger, AirDrop trên iPhone) hoặc <strong>Tải (.json)</strong>.</li>
+        <li>Nhập <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>387420489</code>) — hệ thống tự ghi nhớ cho các lần sau.</li>
+        <li>Khi giáo viên gửi file đề qua <strong>Zalo / Messenger</strong>, bấm nút <strong>+ Nhập đề từ GV</strong> trên trang chủ để đưa đề vào kho và làm bài ngay.</li>
+        <li>Làm xong bấm <strong>Chia sẻ kết quả</strong> để gửi lại file điểm cho giáo viên qua Zalo, Messenger hoặc AirDrop.</li>
       </ul>
       <p><strong>2. Dành cho Giáo viên:</strong></p>
       <ul>
-        <li>Chọn vai trò <strong>Giáo viên</strong> để mở thêm mục <strong>Tạo đề</strong> và quyền quản lý tại mục <strong>Kết quả</strong>.</li>
-        <li>Tại <strong>Tạo đề</strong>: dán nhanh cả đề hoặc nhập từng câu kèm xem trước công thức KaTeX, sau đó tải 2 file JSON (file đề + <code>index.json</code>) thả vào repo.</li>
-        <li>Tại <strong>Kết quả</strong>: bấm <strong>Nhập dữ liệu HS</strong> để gộp nhiều file cùng lúc (tự lọc trùng), ghi <strong>Nhận xét của giáo viên</strong> rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
+        <li>Chọn vai trò <strong>Giáo viên</strong> để mở mục <strong>Quản lý đề</strong> (Tạo đề) và đầy đủ quyền tại mục <strong>Kết quả</strong>.</li>
+        <li>Tại <strong>Quản lý đề</strong>: soạn hoặc dán nhanh đề, bấm <strong>Lưu vào kho đề</strong> rồi bấm <strong>Chia sẻ</strong> để gửi file đề trực tiếp qua Zalo / Messenger cho học sinh.</li>
+        <li>Tại <strong>Kết quả</strong>: bấm <strong>Nhập dữ liệu HS</strong> để gộp file điểm học sinh gửi lại (tự lọc trùng), thêm <strong>Nhận xét</strong> và bấm <strong>Xuất PDF</strong>.</li>
       </ul>
     `
   },
@@ -95,7 +94,7 @@ export function initLayout(activePage = 'quiz') {
           <nav class="main-nav" aria-label="Điều hướng chính">
             <a href="./index.html" class="nav-link ${activePage === 'quiz' ? 'active' : ''}">Làm bài</a>
             <a href="./dashboard.html" class="nav-link ${activePage === 'dashboard' ? 'active' : ''}">Kết quả</a>
-            <a href="./editor.html" class="nav-link teacher-only ${activePage === 'editor' ? 'active' : ''}">Tạo đề</a>
+            <a href="./editor.html" class="nav-link teacher-only ${activePage === 'editor' ? 'active' : ''}">Quản lý đề</a>
             <button type="button" class="nav-link nav-btn" data-info="guide">Hướng dẫn</button>
             <button type="button" id="pwa-install-btn" class="install-btn hidden">Cài ứng dụng</button>
             <button type="button" id="role-switch-btn" class="role-pill-btn">Học sinh ▾</button>
@@ -124,7 +123,7 @@ export function initLayout(activePage = 'quiz') {
               <ul>
                 <li><a href="./index.html">Kho đề kiểm tra</a></li>
                 <li><a href="./dashboard.html">Kết quả học tập</a></li>
-                <li class="teacher-only"><a href="./editor.html">Tạo đề kiểm tra</a></li>
+                <li class="teacher-only"><a href="./editor.html">Quản lý & Tạo đề</a></li>
                 <li><button type="button" class="footer-link-btn" data-info="guide">Hướng dẫn sử dụng</button></li>
                 <li><button type="button" class="footer-link-btn" id="footer-role-btn">Đổi vai trò (HS / GV)</button></li>
                 <li><button type="button" class="footer-link-btn" id="footer-install-btn">Cài như một ứng dụng</button></li>

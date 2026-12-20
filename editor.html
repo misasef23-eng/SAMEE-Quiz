@@ -10,11 +10,11 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <title>SAMEE Quiz — Tạo đề kiểm tra</title>
+  <title>SAMEE Quiz — Quản lý &amp; Tạo đề</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.6" />
+  <link rel="stylesheet" href="./css/style.css?v=3.7" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -28,7 +28,7 @@
       <div id="student-guard" class="card student-only" style="text-align: center; padding: 40px 24px;">
         <h2 style="margin: 0 0 8px;">Khu vực dành riêng cho Giáo viên</h2>
         <p class="muted" style="max-width: 480px; margin: 0 auto 20px;">
-          Công cụ Tạo đề chỉ hiển thị khi bạn đang sử dụng vai trò Giáo viên. Nếu bạn là học sinh, hãy quay lại kho đề để làm bài.
+          Công cụ Quản lý &amp; Tạo đề chỉ hiển thị khi bạn đang sử dụng vai trò Giáo viên. Nếu bạn là học sinh, hãy quay lại kho đề để làm bài.
         </p>
         <div class="row" style="justify-content: center;">
           <a href="./index.html" class="btn-link">← Quay lại làm bài</a>
@@ -36,26 +36,39 @@
         </div>
       </div>
 
-      <!-- Toàn bộ công cụ Tạo đề (chỉ hiện với Giáo viên) -->
+      <!-- Khu vực Giáo viên -->
       <div id="editor-app" class="teacher-only">
-        <!-- Thanh tiêu đề & mở đề có sẵn -->
+        <!-- PHẦN 1: QUẢN LÝ FILE ĐỀ CỦA GIÁO VIÊN -->
         <div class="card">
-          <div class="page-title-bar">
+          <div class="page-title-bar" style="margin-bottom: 14px;">
             <div>
-              <h1>Tạo đề kiểm tra</h1>
-              <div class="muted" style="font-size: 13.5px;">Soạn đề trực quan, xem trước công thức KaTeX và đóng gói tự động không lỗi JSON</div>
+              <h1>Quản lý kho đề</h1>
+              <div class="muted" style="font-size: 13.5px;">Lưu đề trực tiếp trên máy và chia sẻ file qua Zalo / Messenger cho học sinh nhập vào làm bài</div>
             </div>
             <div class="row">
-              <select id="load-existing-select" style="width: auto; min-width: 210px;" title="Mở đề đã có trên web để chỉnh sửa">
-                <option value="">Mở đề có sẵn để sửa...</option>
-              </select>
-              <input type="file" id="import-test-file" accept=".json,application/json" hidden />
-              <button id="import-test-btn" type="button" class="secondary btn-sm">Mở file .json</button>
-              <button id="reset-editor-btn" type="button" class="danger btn-sm">Tạo đề mới</button>
+              <input type="file" id="import-bank-file" accept=".json,application/json,text/plain" multiple hidden />
+              <button id="import-bank-btn" type="button" class="outline-primary btn-sm">Nhập file đề (.json)</button>
+              <button id="share-all-btn" type="button" class="secondary btn-sm">Chia sẻ cả bộ đề</button>
+              <button id="new-test-btn" type="button" class="btn-sm">+ Soạn đề mới</button>
             </div>
           </div>
 
-          <!-- Thông tin chung của đề -->
+          <div id="saved-tests-list"></div>
+        </div>
+
+        <!-- PHẦN 2: SOẠN / CHỈNH SỬA ĐỀ -->
+        <div class="card" id="editor-form-card">
+          <div class="page-title-bar" style="margin-bottom: 14px;">
+            <div>
+              <h2 id="editor-mode-title" style="margin: 0; font-size: 19px;">Soạn đề kiểm tra mới</h2>
+              <div class="muted" style="font-size: 13px;">Điền thông tin buổi học, dán nhanh hoặc nhập từng câu kèm xem trước công thức</div>
+            </div>
+            <div class="row">
+              <button id="save-test-top-btn" type="button" class="outline-primary btn-sm">Lưu vào kho đề</button>
+              <button id="save-share-top-btn" type="button" class="btn-sm">Lưu &amp; Chia sẻ (Zalo / Mess)</button>
+            </div>
+          </div>
+
           <div class="grid-3">
             <div>
               <label for="meta-grade">Khối lớp *</label>
@@ -73,8 +86,8 @@
               </select>
             </div>
             <div>
-              <label for="meta-date">Ngày học</label>
-              <input id="meta-date" type="date" />
+              <label for="meta-time">Thời gian làm bài (phút)</label>
+              <input id="meta-time" type="number" min="1" max="180" value="15" />
             </div>
           </div>
 
@@ -90,18 +103,14 @@
             </div>
           </div>
 
-          <div class="grid-3" style="margin-top: 12px;">
+          <div class="grid-2" style="margin-top: 12px;">
+            <div>
+              <label for="meta-date">Ngày học</label>
+              <input id="meta-date" type="date" />
+            </div>
             <div>
               <label for="meta-testid">Mã đề (tự động tạo)</label>
               <input id="meta-testid" placeholder="Ví dụ: TOAN12-C1-B03" />
-            </div>
-            <div>
-              <label for="meta-time">Thời gian làm bài (phút)</label>
-              <input id="meta-time" type="number" min="1" max="180" value="15" />
-            </div>
-            <div>
-              <label for="meta-filepath">Đường dẫn lưu trong repo</label>
-              <input id="meta-filepath" placeholder="./tests/lop-12/toan/chuong-1-buoi-03.json" />
             </div>
           </div>
         </div>
@@ -111,8 +120,8 @@
           <details id="quick-paste-details" open>
             <summary class="editor-section-summary">
               <div>
-                <strong>Cách 1: Dán nhanh cả đề (tự tách câu hỏi)</strong>
-                <span class="muted" style="font-size: 13px; font-weight: 400; margin-left: 8px;">Gõ LaTeX bình thường 1 dấu <code>\</code>, đánh dấu <code>*</code> trước đáp án đúng</span>
+                <strong>Dán nhanh cả đề (tự tách câu hỏi)</strong>
+                <span class="muted" style="font-size: 13px; font-weight: 400; margin-left: 8px;">Gõ LaTeX 1 dấu <code>\</code> bình thường, đánh dấu <code>*</code> trước đáp án đúng</span>
               </div>
               <span class="chapter-chevron">▶</span>
             </summary>
@@ -130,17 +139,17 @@
                   <button id="parse-append-btn" type="button" class="outline-primary">Tách &amp; nối thêm</button>
                   <button id="fill-sample-btn" type="button" class="secondary btn-sm">Điền mẫu thử</button>
                 </div>
-                <span class="muted" id="parse-status" style="font-size: 13px;">Hỗ trợ cả dấu <code>*A.</code> lẫn dòng <code>Đáp án: A</code></span>
+                <span class="muted" id="parse-status" style="font-size: 13px;">Hỗ trợ cả <code>*A.</code> lẫn dòng <code>Đáp án: A</code></span>
               </div>
             </div>
           </details>
         </div>
 
-        <!-- Cách 2: Chỉnh sửa từng câu + Xem trước KaTeX trực tiếp -->
+        <!-- Danh sách câu hỏi + Xem trước KaTeX -->
         <div class="card">
           <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
             <div>
-              <strong style="font-size: 16px;">Cách 2: Danh sách câu hỏi &amp; Xem trước KaTeX</strong>
+              <strong style="font-size: 16px;">Danh sách câu hỏi &amp; Xem trước công thức</strong>
               <span class="badge" id="q-count-badge" style="margin-left: 8px;">0 câu</span>
             </div>
             <button id="add-question-btn" type="button" class="outline-primary btn-sm">+ Thêm câu hỏi</button>
@@ -148,43 +157,13 @@
 
           <div id="questions-editor-list"></div>
 
-          <div class="row" style="justify-content: center; margin-top: 14px;">
-            <button id="add-question-bottom-btn" type="button" class="secondary">+ Thêm câu hỏi mới</button>
-          </div>
-        </div>
-
-        <!-- Đóng gói & Xuất 2 file JSON -->
-        <div class="card">
-          <div class="page-title-bar" style="margin-bottom: 12px;">
-            <div>
-              <h2 style="margin: 0; font-size: 18px;">Đóng gói &amp; Xuất file lên repo</h2>
-              <div class="muted" id="index-sync-status" style="font-size: 13px;">Đang tải danh mục tests/index.json hiện tại...</div>
-            </div>
+          <div class="row" style="justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+            <button id="add-question-bottom-btn" type="button" class="secondary">+ Thêm câu hỏi</button>
             <div class="row">
-              <button id="download-both-btn" type="button">Tải cả 2 file (Đề + index.json)</button>
-              <button id="download-test-btn" type="button" class="outline-primary">Tải file đề</button>
-              <button id="download-index-btn" type="button" class="secondary">Tải index.json</button>
+              <button id="save-test-btn" type="button" class="outline-primary">Lưu vào kho đề</button>
+              <button id="save-share-btn" type="button">Lưu &amp; Chia sẻ cho HS (Zalo / Mess)</button>
             </div>
           </div>
-
-          <div class="deploy-hint" id="deploy-hint"></div>
-
-          <details style="margin-top: 14px;">
-            <summary class="editor-section-summary" style="font-size: 14px;">
-              <span>Xem &amp; Copy nhanh nội dung JSON (dùng khi dán trực tiếp trên GitHub Web)</span>
-              <span class="chapter-chevron">▶</span>
-            </summary>
-            <div style="margin-top: 12px;">
-              <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
-                <div class="grade-tabs" id="json-preview-tabs">
-                  <button type="button" class="grade-tab active" data-tab="test">File đề (.json)</button>
-                  <button type="button" class="grade-tab" data-tab="index">tests/index.json</button>
-                </div>
-                <button id="copy-json-btn" type="button" class="secondary btn-sm">Copy JSON</button>
-              </div>
-              <pre id="json-preview-code" class="json-code-box"></pre>
-            </div>
-          </details>
         </div>
       </div>
     </div>
@@ -192,6 +171,6 @@
 
   <div id="site-footer"></div>
 
-  <script type="module" src="./js/editor.js?v=3.6"></script>
+  <script type="module" src="./js/editor.js?v=3.7"></script>
 </body>
 </html>

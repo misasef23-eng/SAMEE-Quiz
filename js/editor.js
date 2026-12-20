@@ -1,16 +1,33 @@
-import { setUserRole } from './api.js';
+import {
+  setUserRole,
+  getCustomTests,
+  upsertCustomTest,
+  deleteCustomTest,
+  importCustomTestsFromJson,
+  shareTestFile,
+  downloadTestFile,
+  shareAllCustomTests
+} from './api.js';
 import { initLayout } from './layout.js';
 
 initLayout('editor');
 
-const DRAFT_KEY = 'samee_quiz_editor_draft_v1';
+const DRAFT_KEY = 'samee_quiz_editor_draft_v2';
 const LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 const SUBJECT_META = {
-  'Toán': { code: 'TOAN', slug: 'toan' },
-  'Hóa': { code: 'HOA', slug: 'hoa' },
-  'Sinh': { code: 'SINH', slug: 'sinh' }
+  'Toán': { code: 'TOAN' },
+  'Hóa': { code: 'HOA' },
+  'Sinh': { code: 'SINH' }
 };
+
+const savedTestsListEl = document.getElementById('saved-tests-list');
+const importBankBtn = document.getElementById('import-bank-btn');
+const importBankFile = document.getElementById('import-bank-file');
+const shareAllBtn = document.getElementById('share-all-btn');
+const newTestBtn = document.getElementById('new-test-btn');
+const editorFormCard = document.getElementById('editor-form-card');
+const editorModeTitle = document.getElementById('editor-mode-title');
 
 const metaGrade = document.getElementById('meta-grade');
 const metaSubject = document.getElementById('meta-subject');
@@ -19,12 +36,7 @@ const metaChapter = document.getElementById('meta-chapter');
 const metaTitle = document.getElementById('meta-title');
 const metaTestId = document.getElementById('meta-testid');
 const metaTime = document.getElementById('meta-time');
-const metaFilePath = document.getElementById('meta-filepath');
 const chapterSuggestions = document.getElementById('chapter-suggestions');
-const loadExistingSelect = document.getElementById('load-existing-select');
-const importTestBtn = document.getElementById('import-test-btn');
-const importTestFile = document.getElementById('import-test-file');
-const resetEditorBtn = document.getElementById('reset-editor-btn');
 
 const quickPasteInput = document.getElementById('quick-paste-input');
 const parseReplaceBtn = document.getElementById('parse-replace-btn');
@@ -37,20 +49,15 @@ const qCountBadge = document.getElementById('q-count-badge');
 const addQuestionBtn = document.getElementById('add-question-btn');
 const addQuestionBottomBtn = document.getElementById('add-question-bottom-btn');
 
-const indexSyncStatus = document.getElementById('index-sync-status');
-const deployHint = document.getElementById('deploy-hint');
-const downloadBothBtn = document.getElementById('download-both-btn');
-const downloadTestBtn = document.getElementById('download-test-btn');
-const downloadIndexBtn = document.getElementById('download-index-btn');
-const jsonPreviewTabs = document.getElementById('json-preview-tabs');
-const jsonPreviewCode = document.getElementById('json-preview-code');
-const copyJsonBtn = document.getElementById('copy-json-btn');
+const saveTestBtn = document.getElementById('save-test-btn');
+const saveShareBtn = document.getElementById('save-share-btn');
+const saveTestTopBtn = document.getElementById('save-test-top-btn');
+const saveShareTopBtn = document.getElementById('save-share-top-btn');
 const switchToTeacherBtn = document.getElementById('switch-to-teacher-btn');
 
-let existingIndex = [];
+let builtinIndex = [];
 let manualTestId = false;
-let manualFilePath = false;
-let activeJsonTab = 'test';
+let editingTestId = null;
 
 let state = {
   grade: '12',
@@ -60,7 +67,6 @@ let state = {
   title: '',
   testId: '',
   timeLimitMinutes: 15,
-  file: '',
   questions: []
 };
 
@@ -71,6 +77,20 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function formatDateVN(dateStr) {
+  if (!dateStr) return '';
+  const parts = String(dateStr).split('-');
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return dateStr;
+}
+
+function getSubjectClass(subject) {
+  if (subject === 'Toán') return 'subj-toan';
+  if (subject === 'Hóa') return 'subj-hoa';
+  if (subject === 'Sinh') return 'subj-sinh';
+  return '';
 }
 
 function renderMath(el) {
@@ -84,43 +104,23 @@ function renderMath(el) {
   });
 }
 
-function slugify(str) {
-  return String(str || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 function extractNumber(text, keywordRegex) {
   const m = String(text || '').match(keywordRegex);
   return m ? Number(m[1]) : null;
 }
 
-function autoSuggestIds() {
-  const subj = SUBJECT_META[state.subject] || { code: 'TEST', slug: slugify(state.subject) || 'mon' };
+function autoSuggestTestId() {
+  if (manualTestId) return;
+  const subj = SUBJECT_META[state.subject] || { code: 'DE' };
   const chapNum = extractNumber(state.chapter, /(?:chương|chuong|chủ đề|chu de)\s*(\d+)/i);
   const lessonNum = extractNumber(state.title, /(?:buổi|buoi|bài|bai|đề|de)\s*(\d+)/i);
-
   const cCode = chapNum !== null ? `C${chapNum}` : 'C1';
-  const bCode = lessonNum !== null ? `B${String(lessonNum).padStart(2, '0')}` : `B${state.date.slice(5).replace('-', '')}`;
+  const bCode = lessonNum !== null
+    ? `B${String(lessonNum).padStart(2, '0')}`
+    : `B${(state.date || '').slice(5).replace('-', '') || '01'}`;
 
-  const cSlug = chapNum !== null ? `chuong-${chapNum}` : (slugify(state.chapter).slice(0, 20) || 'chuong-1');
-  const bSlug = lessonNum !== null
-    ? `buoi-${String(lessonNum).padStart(2, '0')}`
-    : (slugify(state.title).slice(0, 28) || `de-${state.date}`);
-
-  if (!manualTestId) {
-    state.testId = `${subj.code}${state.grade}-${cCode}-${bCode}`;
-    metaTestId.value = state.testId;
-  }
-  if (!manualFilePath) {
-    state.file = `./tests/lop-${state.grade}/${subj.slug}/${cSlug}-${bSlug}.json`;
-    metaFilePath.value = state.file;
-  }
+  state.testId = `${subj.code}${state.grade}-${cCode}-${bCode}`;
+  metaTestId.value = state.testId;
 }
 
 function createEmptyQuestion() {
@@ -136,9 +136,9 @@ function createEmptyQuestion() {
 
 function saveDraft() {
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ state, manualTestId, manualFilePath }));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ state, manualTestId, editingTestId }));
   } catch {
-    // Ignore storage quota errors
+    // Ignore quota errors
   }
 }
 
@@ -150,7 +150,7 @@ function loadDraft() {
     if (parsed && parsed.state) {
       state = { ...state, ...parsed.state };
       manualTestId = Boolean(parsed.manualTestId);
-      manualFilePath = Boolean(parsed.manualFilePath);
+      editingTestId = parsed.editingTestId || null;
       return true;
     }
   } catch {
@@ -167,17 +167,98 @@ function syncMetaInputsFromState() {
   metaTitle.value = state.title || '';
   metaTestId.value = state.testId || '';
   metaTime.value = state.timeLimitMinutes || 15;
-  metaFilePath.value = state.file || '';
+  editorModeTitle.textContent = editingTestId
+    ? `Đang chỉnh sửa: ${state.title || editingTestId}`
+    : 'Soạn đề kiểm tra mới';
 }
 
 function updateChapterSuggestions() {
+  const all = [...getCustomTests(), ...builtinIndex];
   const chapters = [...new Set(
-    existingIndex
+    all
       .filter((t) => String(t.grade) === String(state.grade) && t.subject === state.subject)
       .map((t) => t.chapter)
       .filter(Boolean)
   )];
   chapterSuggestions.innerHTML = chapters.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('');
+}
+
+// ===== PHẦN 1: DANH SÁCH QUẢN LÝ FILE ĐỀ ĐÃ LƯU =====
+function renderSavedTestsList() {
+  const list = getCustomTests();
+  if (!list.length) {
+    savedTestsListEl.innerHTML = `
+      <div class="muted" style="text-align:center; padding: 20px 12px; border: 1px dashed var(--border-strong); border-radius: 10px;">
+        Chưa có đề nào trong kho của bạn. Hãy soạn đề bên dưới rồi bấm <strong>Lưu vào kho đề</strong> hoặc <strong>Nhập file đề (.json)</strong>.
+      </div>`;
+    return;
+  }
+
+  savedTestsListEl.innerHTML = `
+    <div class="saved-tests-wrap">
+      ${list
+        .map((t) => {
+          const isEditing = editingTestId === t.testId;
+          const metaParts = [
+            t.chapter,
+            `${t.questions.length} câu`,
+            `${t.timeLimitMinutes} phút`,
+            formatDateVN(t.date)
+          ].filter(Boolean);
+          return `
+            <div class="saved-test-row ${isEditing ? 'is-editing' : ''}">
+              <div class="test-row-info">
+                <div class="row" style="gap: 8px;">
+                  <span class="subj-tag ${getSubjectClass(t.subject)}">${escapeHtml(t.subject)} ${escapeHtml(t.grade)}</span>
+                  <span class="test-row-title">${escapeHtml(t.title)}</span>
+                </div>
+                <div class="test-row-meta">${escapeHtml(metaParts.join(' · '))}</div>
+              </div>
+              <div class="saved-test-actions">
+                <button type="button" class="btn-sm share-saved-btn" data-id="${escapeHtml(t.testId)}">Chia sẻ</button>
+                <button type="button" class="outline-primary btn-sm dl-saved-btn" data-id="${escapeHtml(t.testId)}">Tải file</button>
+                <button type="button" class="secondary btn-sm edit-saved-btn" data-id="${escapeHtml(t.testId)}">Sửa</button>
+                <button type="button" class="danger btn-sm del-saved-btn" data-id="${escapeHtml(t.testId)}">Xóa</button>
+              </div>
+            </div>`;
+        })
+        .join('')}
+    </div>`;
+
+  savedTestsListEl.querySelectorAll('.share-saved-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = getCustomTests().find((t) => t.testId === btn.dataset.id);
+      if (target) shareTestFile(target);
+    });
+  });
+
+  savedTestsListEl.querySelectorAll('.dl-saved-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = getCustomTests().find((t) => t.testId === btn.dataset.id);
+      if (target) downloadTestFile(target);
+    });
+  });
+
+  savedTestsListEl.querySelectorAll('.edit-saved-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = getCustomTests().find((t) => t.testId === btn.dataset.id);
+      if (!target) return;
+      loadTestIntoEditor(target, true);
+      editorFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  savedTestsListEl.querySelectorAll('.del-saved-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = getCustomTests().find((t) => t.testId === btn.dataset.id);
+      if (!target) return;
+      if (!confirm(`Xóa đề "${target.title}" khỏi kho đề?`)) return;
+      deleteCustomTest(target.testId);
+      if (editingTestId === target.testId) editingTestId = null;
+      syncMetaInputsFromState();
+      renderSavedTestsList();
+    });
+  });
 }
 
 // ===== QUICK PASTE PARSER =====
@@ -206,7 +287,6 @@ function parseQuickPaste(rawText) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    // 1. Bắt đầu câu mới: "Câu 1 [Tag]: ..." hoặc "Câu 1. ..." hoặc "1) ..."
     const qMatch =
       line.match(/^(?:Câu|Bài)\s*\d+\s*(?:\[([^\]]+)\])?\s*[:.)\-]?\s*(.*)$/i) ||
       line.match(/^\d+\s*[.)]\s+(?:\[([^\]]+)\])?\s*(.*)$/);
@@ -239,14 +319,12 @@ function parseQuickPaste(rawText) {
       continue;
     }
 
-    // 2. Dòng chuyên đề / tag riêng
     const tagMatch = line.match(/^(?:Tag|Chuyên đề|Chủ đề)\s*:\s*(.+)$/i);
     if (tagMatch) {
       current.tag = tagMatch[1].trim();
       continue;
     }
 
-    // 3. Dòng đáp án riêng: "Đáp án: B" hoặc "ĐA: C"
     const ansMatch = line.match(/^(?:Đáp án|ĐA|Answer)\s*:\s*([A-F])\b/i);
     if (ansMatch) {
       const idx = LABELS.indexOf(ansMatch[1].toUpperCase());
@@ -254,7 +332,6 @@ function parseQuickPaste(rawText) {
       continue;
     }
 
-    // 4. Dòng giải thích: "Giải thích: ..." hoặc "Lời giải: ..." hoặc "> ..."
     const expMatch =
       line.match(/^(?:Giải thích|Lời giải|Hướng dẫn|HD|GT)\s*:\s*(.*)$/i) ||
       line.match(/^>\s*(.*)$/);
@@ -266,7 +343,6 @@ function parseQuickPaste(rawText) {
       continue;
     }
 
-    // 5. Dòng lựa chọn: "*A. ..." hoặc "A. ..." hoặc "B) ..."
     const optMatch = line.match(/^(\*)?\s*([A-F])\s*[.)]\s*(.+)$/i);
     if (optMatch) {
       const isCorrect = Boolean(optMatch[1]);
@@ -282,7 +358,6 @@ function parseQuickPaste(rawText) {
       }
     }
 
-    // 6. Dòng nối tiếp của phần đang đọc
     if (section === 'question') {
       current.question = current.question ? `${current.question}\n${line}` : line;
     } else if (section === 'option' && lastOptIdx >= 0) {
@@ -296,84 +371,7 @@ function parseQuickPaste(rawText) {
   return parsed;
 }
 
-// ===== BUILD JSON OUTPUTS =====
-function buildTestJsonObject() {
-  return {
-    testId: (state.testId || 'TEST-01').trim(),
-    grade: String(state.grade || '12'),
-    subject: state.subject || 'Toán',
-    chapter: (state.chapter || 'Chương 1').trim(),
-    title: (state.title || 'Đề kiểm tra mới').trim(),
-    date: state.date || new Date().toISOString().slice(0, 10),
-    timeLimitMinutes: Math.max(1, Number(state.timeLimitMinutes) || 15),
-    questions: state.questions.map((q, idx) => ({
-      id: `q${idx + 1}`,
-      type: 'mcq',
-      tag: (q.tag || '').trim(),
-      question: (q.question || '').trim(),
-      options: q.options.map((o) => o.trim()),
-      answer: Number(q.answer) || 0,
-      explanation: (q.explanation || '').trim()
-    }))
-  };
-}
-
-function buildUpdatedIndexArray() {
-  const testObj = buildTestJsonObject();
-  const normalizedFile = (state.file || `./tests/lop-${testObj.grade}/toan/${slugify(testObj.testId)}.json`).trim();
-  const entry = {
-    testId: testObj.testId,
-    grade: testObj.grade,
-    subject: testObj.subject,
-    chapter: testObj.chapter,
-    title: testObj.title,
-    date: testObj.date,
-    questionsCount: testObj.questions.length,
-    timeLimitMinutes: testObj.timeLimitMinutes,
-    file: normalizedFile.startsWith('./') ? normalizedFile : `./${normalizedFile.replace(/^\/+/, '')}`
-  };
-
-  const next = existingIndex.map((item) => ({ ...item }));
-  const existPos = next.findIndex((item) => item.testId === entry.testId);
-  if (existPos >= 0) {
-    next[existPos] = entry;
-  } else {
-    next.push(entry);
-  }
-  return next;
-}
-
-function getTestFilename() {
-  const clean = (state.file || '').replace(/^\.\//, '').trim();
-  const parts = clean.split('/').filter(Boolean);
-  return parts.length ? parts[parts.length - 1] : `${slugify(state.testId || 'de-moi')}.json`;
-}
-
-function updateOutputsUI() {
-  qCountBadge.textContent = `${state.questions.length} câu`;
-
-  const testObj = buildTestJsonObject();
-  const nextIndex = buildUpdatedIndexArray();
-  const relPath = (state.file || '').replace(/^\.\//, '');
-  const existed = existingIndex.some((t) => t.testId === testObj.testId);
-
-  deployHint.innerHTML = `
-    <div><strong>Cách cập nhật lên repo (2 bước):</strong></div>
-    <ol style="margin: 6px 0 0; padding-left: 18px;">
-      <li>Thả file <code>${escapeHtml(getTestFilename())}</code> vào đúng đường dẫn <code>${escapeHtml(relPath)}</code></li>
-      <li>Ghi đè file <code>index.json</code> vào <code>tests/index.json</code> (${existed ? 'đã tự cập nhật đề cũ' : `đã tự nối thêm, tổng ${nextIndex.length} đề`}) rồi commit &amp; push.</li>
-    </ol>
-  `;
-
-  jsonPreviewCode.textContent =
-    activeJsonTab === 'test'
-      ? JSON.stringify(testObj, null, 2)
-      : JSON.stringify(nextIndex, null, 2);
-
-  saveDraft();
-}
-
-// ===== LIVE KATEX PREVIEW FOR A SINGLE QUESTION =====
+// ===== LIVE KATEX PREVIEW =====
 function updateQuestionPreview(cardEl, q, idx) {
   const previewEl = cardEl.querySelector('.q-live-preview');
   if (!previewEl) return;
@@ -402,14 +400,15 @@ function updateQuestionPreview(cardEl, q, idx) {
   renderMath(previewEl);
 }
 
-// ===== RENDER ALL QUESTION CARDS =====
 function renderQuestionsList() {
+  qCountBadge.textContent = `${state.questions.length} câu`;
+
   if (!state.questions.length) {
     questionsListEl.innerHTML = `
       <div class="muted" style="text-align:center; padding: 24px 12px; border: 1px dashed var(--border-strong); border-radius: 12px;">
-        Chưa có câu hỏi nào. Hãy dán đề ở Cách 1 hoặc bấm <strong>+ Thêm câu hỏi</strong> để bắt đầu.
+        Chưa có câu hỏi nào. Hãy dán đề ở trên hoặc bấm <strong>+ Thêm câu hỏi</strong> để bắt đầu.
       </div>`;
-    updateOutputsUI();
+    saveDraft();
     return;
   }
 
@@ -472,26 +471,26 @@ function renderQuestionsList() {
     cardEl.querySelector('.tag-input').addEventListener('input', (e) => {
       q.tag = e.target.value;
       updateQuestionPreview(cardEl, q, idx);
-      updateOutputsUI();
+      saveDraft();
     });
 
     cardEl.querySelector('.q-text-input').addEventListener('input', (e) => {
       q.question = e.target.value;
       updateQuestionPreview(cardEl, q, idx);
-      updateOutputsUI();
+      saveDraft();
     });
 
     cardEl.querySelector('.exp-input').addEventListener('input', (e) => {
       q.explanation = e.target.value;
       updateQuestionPreview(cardEl, q, idx);
-      updateOutputsUI();
+      saveDraft();
     });
 
     cardEl.querySelectorAll('.opt-input').forEach((inp) => {
       inp.addEventListener('input', (e) => {
         q.options[Number(inp.dataset.oi)] = e.target.value;
         updateQuestionPreview(cardEl, q, idx);
-        updateOutputsUI();
+        saveDraft();
       });
     });
 
@@ -499,7 +498,7 @@ function renderQuestionsList() {
       rad.addEventListener('change', (e) => {
         q.answer = Number(e.target.value);
         updateQuestionPreview(cardEl, q, idx);
-        updateOutputsUI();
+        saveDraft();
       });
     });
 
@@ -522,24 +521,33 @@ function renderQuestionsList() {
     });
   });
 
-  updateOutputsUI();
+  saveDraft();
 }
 
-function triggerDownload(filename, content) {
-  const blob = new Blob([content], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+function buildCurrentTestObject() {
+  return {
+    testId: (state.testId || `DE-${Date.now()}`).trim(),
+    grade: String(state.grade || '12'),
+    subject: state.subject || 'Toán',
+    chapter: (state.chapter || 'Chương 1').trim(),
+    title: (state.title || 'Đề kiểm tra mới').trim(),
+    date: state.date || new Date().toISOString().slice(0, 10),
+    timeLimitMinutes: Math.max(1, Number(state.timeLimitMinutes) || 15),
+    questions: state.questions.map((q, idx) => ({
+      id: `q${idx + 1}`,
+      type: 'mcq',
+      tag: (q.tag || '').trim(),
+      question: (q.question || '').trim(),
+      options: q.options.map((o) => o.trim()),
+      answer: Number(q.answer) || 0,
+      explanation: (q.explanation || '').trim()
+    }))
+  };
 }
 
-function validateBeforeExport() {
+function validateBeforeSave() {
   if (!state.chapter.trim() || !state.title.trim()) {
-    alert('Vui lòng nhập đầy đủ Chương / Chủ đề và Tên buổi học trước khi xuất file.');
+    alert('Vui lòng nhập đầy đủ Chương / Chủ đề và Tên buổi học.');
     return false;
   }
   if (!state.questions.length) {
@@ -554,6 +562,81 @@ function validateBeforeExport() {
   return true;
 }
 
+function saveCurrentTest(alsoShare = false) {
+  if (!validateBeforeSave()) return;
+  const saved = upsertCustomTest(buildCurrentTestObject());
+  if (!saved) return;
+
+  editingTestId = saved.testId;
+  manualTestId = true;
+  syncMetaInputsFromState();
+  updateChapterSuggestions();
+  renderSavedTestsList();
+  saveDraft();
+
+  if (alsoShare) {
+    shareTestFile(saved);
+  } else {
+    alert(`Đã lưu "${saved.title}" vào kho đề! Bạn có thể bấm "Chia sẻ" ở danh sách phía trên để gửi cho học sinh qua Zalo / Messenger.`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+function loadTestIntoEditor(data, isExisting = false) {
+  state = {
+    grade: String(data.grade || '12'),
+    subject: data.subject || 'Toán',
+    date: data.date || new Date().toISOString().slice(0, 10),
+    chapter: data.chapter || '',
+    title: data.title || '',
+    testId: data.testId || '',
+    timeLimitMinutes: Number(data.timeLimitMinutes) || 15,
+    questions: Array.isArray(data.questions)
+      ? data.questions.map((q) => {
+          const opts = Array.isArray(q.options) ? [...q.options] : [];
+          while (opts.length < 4) opts.push('');
+          return {
+            type: q.type || 'mcq',
+            tag: q.tag || '',
+            question: q.question || '',
+            options: opts,
+            answer: Number(q.answer) || 0,
+            explanation: q.explanation || ''
+          };
+        })
+      : [createEmptyQuestion()]
+  };
+  editingTestId = isExisting ? state.testId : null;
+  manualTestId = Boolean(state.testId);
+  if (!state.testId) autoSuggestTestId();
+  syncMetaInputsFromState();
+  updateChapterSuggestions();
+  renderSavedTestsList();
+  renderQuestionsList();
+}
+
+function resetToNewTest() {
+  localStorage.removeItem(DRAFT_KEY);
+  editingTestId = null;
+  manualTestId = false;
+  state = {
+    grade: '12',
+    subject: 'Toán',
+    date: new Date().toISOString().slice(0, 10),
+    chapter: '',
+    title: '',
+    testId: '',
+    timeLimitMinutes: 15,
+    questions: [createEmptyQuestion()]
+  };
+  quickPasteInput.value = '';
+  autoSuggestTestId();
+  syncMetaInputsFromState();
+  updateChapterSuggestions();
+  renderSavedTestsList();
+  renderQuestionsList();
+}
+
 // ===== EVENT LISTENERS =====
 [metaGrade, metaSubject, metaDate, metaChapter, metaTitle, metaTime].forEach((el) => {
   el.addEventListener('input', () => {
@@ -563,22 +646,51 @@ function validateBeforeExport() {
     state.chapter = metaChapter.value;
     state.title = metaTitle.value;
     state.timeLimitMinutes = Number(metaTime.value) || 15;
-    autoSuggestIds();
+    autoSuggestTestId();
     updateChapterSuggestions();
-    updateOutputsUI();
+    saveDraft();
   });
 });
 
 metaTestId.addEventListener('input', () => {
   manualTestId = Boolean(metaTestId.value.trim());
   state.testId = metaTestId.value.trim();
-  updateOutputsUI();
+  saveDraft();
 });
 
-metaFilePath.addEventListener('input', () => {
-  manualFilePath = Boolean(metaFilePath.value.trim());
-  state.file = metaFilePath.value.trim();
-  updateOutputsUI();
+newTestBtn.addEventListener('click', () => {
+  if (state.questions.some((q) => q.question.trim()) && !confirm('Bắt đầu soạn đề trắng mới?')) return;
+  resetToNewTest();
+  editorFormCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+shareAllBtn.addEventListener('click', () => shareAllCustomTests());
+
+importBankBtn.addEventListener('click', () => importBankFile.click());
+importBankFile.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
+
+  let totalAdded = 0;
+  let totalUpdated = 0;
+  for (const file of files) {
+    try {
+      const parsed = JSON.parse(await file.text());
+      const { added, updated } = importCustomTestsFromJson(parsed);
+      totalAdded += added;
+      totalUpdated += updated;
+    } catch {
+      alert(`File "${file.name}" không đúng định dạng đề thi.`);
+    }
+  }
+  importBankFile.value = '';
+  renderSavedTestsList();
+  updateChapterSuggestions();
+  if (totalAdded + totalUpdated > 0) {
+    alert(`Đã nhập vào kho đề: ${totalAdded} đề mới, ${totalUpdated} đề cập nhật.`);
+  } else {
+    alert('Không tìm thấy đề thi hợp lệ trong file vừa chọn.');
+  }
 });
 
 fillSampleBtn.addEventListener('click', () => {
@@ -612,11 +724,7 @@ function handleParse(mode) {
     alert('Không nhận diện được câu hỏi nào. Kiểm tra lại định dạng "Câu 1: ... A. ... B. ...".');
     return;
   }
-  if (mode === 'replace') {
-    state.questions = parsed;
-  } else {
-    state.questions = [...state.questions, ...parsed];
-  }
+  state.questions = mode === 'replace' ? parsed : [...state.questions, ...parsed];
   parseStatus.textContent = `Đã tách thành công ${parsed.length} câu hỏi (tổng hiện có ${state.questions.length} câu).`;
   renderQuestionsList();
   questionsListEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -634,133 +742,10 @@ function addNewQuestion() {
 addQuestionBtn.addEventListener('click', addNewQuestion);
 addQuestionBottomBtn.addEventListener('click', addNewQuestion);
 
-downloadTestBtn.addEventListener('click', () => {
-  if (!validateBeforeExport()) return;
-  const testObj = buildTestJsonObject();
-  triggerDownload(getTestFilename(), JSON.stringify(testObj, null, 2));
-});
-
-downloadIndexBtn.addEventListener('click', () => {
-  if (!validateBeforeExport()) return;
-  const nextIndex = buildUpdatedIndexArray();
-  triggerDownload('index.json', JSON.stringify(nextIndex, null, 2));
-});
-
-downloadBothBtn.addEventListener('click', () => {
-  if (!validateBeforeExport()) return;
-  const testObj = buildTestJsonObject();
-  const nextIndex = buildUpdatedIndexArray();
-  triggerDownload(getTestFilename(), JSON.stringify(testObj, null, 2));
-  setTimeout(() => {
-    triggerDownload('index.json', JSON.stringify(nextIndex, null, 2));
-  }, 380);
-});
-
-jsonPreviewTabs.querySelectorAll('.grade-tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    activeJsonTab = btn.dataset.tab;
-    jsonPreviewTabs.querySelectorAll('.grade-tab').forEach((b) => b.classList.toggle('active', b === btn));
-    updateOutputsUI();
-  });
-});
-
-copyJsonBtn.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(jsonPreviewCode.textContent);
-    const old = copyJsonBtn.textContent;
-    copyJsonBtn.textContent = 'Đã copy ✓';
-    setTimeout(() => (copyJsonBtn.textContent = old), 1500);
-  } catch {
-    alert('Không thể copy tự động, bạn hãy bôi đen trong khung JSON để copy nhé.');
-  }
-});
-
-// Mở đề có sẵn từ tests/index.json
-loadExistingSelect.addEventListener('change', async () => {
-  const tid = loadExistingSelect.value;
-  if (!tid) return;
-  const meta = existingIndex.find((t) => t.testId === tid);
-  if (!meta) return;
-  try {
-    const res = await fetch(`${meta.file}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    loadTestIntoEditor({ ...meta, ...data });
-  } catch (err) {
-    alert(`Không tải được đề "${meta.title}": ${err.message}`);
-  }
-  loadExistingSelect.value = '';
-});
-
-// Mở file .json từ máy
-importTestBtn.addEventListener('click', () => importTestFile.click());
-importTestFile.addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    loadTestIntoEditor(data);
-  } catch {
-    alert('File JSON không hợp lệ.');
-  }
-  importTestFile.value = '';
-});
-
-function loadTestIntoEditor(data) {
-  state = {
-    grade: String(data.grade || '12'),
-    subject: data.subject || 'Toán',
-    date: data.date || new Date().toISOString().slice(0, 10),
-    chapter: data.chapter || '',
-    title: data.title || '',
-    testId: data.testId || '',
-    timeLimitMinutes: Number(data.timeLimitMinutes) || 15,
-    file: data.file || '',
-    questions: Array.isArray(data.questions)
-      ? data.questions.map((q) => {
-          const opts = Array.isArray(q.options) ? [...q.options] : [];
-          while (opts.length < 4) opts.push('');
-          return {
-            type: q.type || 'mcq',
-            tag: q.tag || '',
-            question: q.question || '',
-            options: opts,
-            answer: Number(q.answer) || 0,
-            explanation: q.explanation || ''
-          };
-        })
-      : []
-  };
-  manualTestId = Boolean(state.testId);
-  manualFilePath = Boolean(state.file);
-  if (!state.testId || !state.file) autoSuggestIds();
-  syncMetaInputsFromState();
-  updateChapterSuggestions();
-  renderQuestionsList();
-}
-
-resetEditorBtn.addEventListener('click', () => {
-  if (!confirm('Tạo đề trắng mới và xóa bản nháp hiện tại?')) return;
-  localStorage.removeItem(DRAFT_KEY);
-  manualTestId = false;
-  manualFilePath = false;
-  state = {
-    grade: '12',
-    subject: 'Toán',
-    date: new Date().toISOString().slice(0, 10),
-    chapter: '',
-    title: '',
-    testId: '',
-    timeLimitMinutes: 15,
-    file: '',
-    questions: [createEmptyQuestion()]
-  };
-  quickPasteInput.value = '';
-  autoSuggestIds();
-  syncMetaInputsFromState();
-  updateChapterSuggestions();
-  renderQuestionsList();
-});
+saveTestBtn.addEventListener('click', () => saveCurrentTest(false));
+saveTestTopBtn.addEventListener('click', () => saveCurrentTest(false));
+saveShareBtn.addEventListener('click', () => saveCurrentTest(true));
+saveShareTopBtn.addEventListener('click', () => saveCurrentTest(true));
 
 if (switchToTeacherBtn) {
   switchToTeacherBtn.addEventListener('click', () => setUserRole('teacher'));
@@ -771,29 +756,22 @@ async function init() {
     const res = await fetch(`./tests/index.json?t=${Date.now()}`, { cache: 'no-store' });
     if (res.ok) {
       const raw = await res.json();
-      if (Array.isArray(raw)) existingIndex = raw;
+      if (Array.isArray(raw)) builtinIndex = raw;
     }
-    indexSyncStatus.textContent = `Đã đồng bộ ${existingIndex.length} đề hiện có từ tests/index.json`;
   } catch {
-    indexSyncStatus.textContent = 'Không đọc được tests/index.json (sẽ tạo file index.json mới).';
+    builtinIndex = [];
   }
-
-  loadExistingSelect.innerHTML =
-    '<option value="">Mở đề có sẵn để sửa...</option>' +
-    existingIndex
-      .map((t) => `<option value="${escapeHtml(t.testId)}">[${t.subject} ${t.grade}] ${escapeHtml(t.title)}</option>`)
-      .join('');
 
   const restored = loadDraft();
   if (!restored) {
     state.questions = [createEmptyQuestion()];
-    autoSuggestIds();
+    autoSuggestTestId();
   }
   syncMetaInputsFromState();
   updateChapterSuggestions();
+  renderSavedTestsList();
   renderQuestionsList();
 
-  // Chờ KaTeX defer tải xong rồi render lại toàn bộ preview lần đầu
   window.addEventListener('load', () => {
     questionsListEl.querySelectorAll('.editor-q-card').forEach((cardEl) => {
       const idx = Number(cardEl.dataset.qidx);
