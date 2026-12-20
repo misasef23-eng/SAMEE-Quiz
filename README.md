@@ -1,45 +1,42 @@
-# SAMEE Quiz (v2.0)
+# SAMEE Quiz (v2.1)
 
-Web app kiểm tra sau buổi học hiện đại, hỗ trợ công thức Toán/Sinh (KaTeX), lưu kết quả cục bộ (`localStorage`), xuất/nhập file `.json` lọc trùng và Dashboard trực quan xuất báo cáo PDF chuẩn A4.
+Web app kiểm tra sau buổi học tổ chức theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, hỗ trợ công thức KaTeX, lưu cục bộ (`localStorage`), xuất/nhập `.json` lọc trùng và Dashboard xuất báo cáo PDF A4.
 
 ## 1. Cấu trúc thư mục
 ```text
 samee-quiz/
-├── index.html                   # Trang học sinh làm bài (Hero, thanh tiến độ, chấm điểm)
-├── dashboard.html               # Dashboard GV (biểu đồ Chart.js, KPI, modal chi tiết, in PDF)
+├── index.html                   # Kho đề 3 tầng (Khối -> Môn -> Chương/Thẻ đề) & làm bài
+├── dashboard.html               # Dashboard GV (lọc Khối/Môn/HS/Tuần/Tháng, biểu đồ, PDF)
 ├── assets/
-│   ├── samee-logo-light.png     # Logo tách nền sáng (dùng cho Header & Footer tối)
-│   └── samee-logo-dark.png      # Logo tách nền tối (dùng cho Header báo cáo PDF nền trắng)
-├── css/style.css                # Giao diện v2.0 + @media print chuẩn A4
+│   ├── samee-logo-light.png     # Logo tách nền cho Header & Footer tối
+│   └── samee-logo-dark.png      # Logo tách nền cho đầu trang báo cáo PDF
+├── css/style.css                # Giao diện v2.1 + @media print chuẩn A4
 ├── js/
-│   ├── config.js                # Cấu hình tên app, thông tin liên hệ footer, chế độ lưu
-│   ├── layout.js                # Header, Footer (Khám phá, Chính sách, Thông tin) & Modal chung
-│   ├── api.js                   # Lớp dữ liệu (localStorage, xuất/nhập JSON, Google Sheets)
-│   ├── quiz.js                  # Logic làm bài, thanh tiến độ, đếm ngược & chấm điểm
-│   └── dashboard.js             # Thống kê tuần/tháng, biểu đồ & xuất PDF
+│   ├── config.js                # Cấu hình Khối, Môn, thông tin liên hệ, chế độ lưu
+│   ├── layout.js                # Header, Footer & Modal hướng dẫn/chính sách
+│   ├── api.js                   # Lưu cục bộ, ghi nhớ Mã HS, xuất/nhập JSON, Google Sheets
+│   ├── quiz.js                  # Kho đề 3 tầng, trạng thái Đã làm, chấm điểm KaTeX
+│   └── dashboard.js             # Thống kê, biểu đồ Chart.js & xuất PDF
 ├── tests/
-│   ├── index.json               # Danh sách đề thi
-│   └── buoi-01.json             # Đề mẫu buổi 1
+│   ├── index.json               # Danh mục tất cả đề (khai báo grade, subject, chapter)
+│   ├── lop-12/{toan,hoa,sinh}/  # Đề Lớp 12 (mở sẵn mặc định)
+│   └── lop-11/{toan,hoa,sinh}/  # Đề Lớp 11
 └── backend/Code.gs              # Google Apps Script (trạng thái chờ, bật khi cần)
 ```
 
 ## 2. Chạy thử trên máy
-Vì dự án dùng ES Modules, mở bằng local server thay vì click đúp `index.html`:
 ```bash
 cd samee-quiz
 python3 -m http.server 8000
 ```
 Truy cập `http://localhost:8000/`.
 
-## 3. Tùy chỉnh thông tin Footer
-Mở `js/config.js` và sửa mục `CONTACT` (`teacher`, `email`, `channel`, `location`) theo thông tin lớp học của bạn.
+## 3. Thêm đề mới sau mỗi buổi học
+1. Đặt file JSON mới vào đúng thư mục môn/khối, ví dụ `tests/lop-12/toan/chuong-2-buoi-01.json`.
+2. Thêm 1 mục vào `tests/index.json` với đầy đủ `grade` (`"12"` hoặc `"11"`), `subject` (`"Toán"`, `"Hóa"`, `"Sinh"`), `chapter`, `title`, `questionsCount`, `timeLimitMinutes`, `file`.
 
-## 4. Thêm đề mới sau mỗi buổi
-1. Tạo file mới trong `tests/` (ví dụ `tests/buoi-02.json`) theo mẫu `tests/buoi-01.json`.
-2. Khai báo thêm 1 mục vào `tests/index.json`.
-
-## 5. Khi nào muốn bật Google Sheets
+## 4. Khi nào muốn bật Google Sheets
 1. Tạo Google Sheet với tab `Submissions` và dòng tiêu đề:
-   `timestamp | studentId | studentName | testId | testTitle | score | total | wrongTags | answersJson`
+   `timestamp | studentId | studentName | grade | subject | chapter | testId | testTitle | score | total | wrongTags | answersJson`
 2. Dán `backend/Code.gs` vào **Extensions → Apps Script** → **Deploy → Web app** (*Execute as: Me*, *Who has access: Anyone*).
 3. Dán URL Web App vào `js/config.js` và đổi `STORAGE_MODE: 'sheets'`.

@@ -1,8 +1,79 @@
 [
   {
-    "testId": "TOAN12-B01",
-    "title": "Buổi 1: Đơn điệu của hàm số",
+    "testId": "TOAN12-C1-B01",
+    "grade": "12",
+    "subject": "Toán",
+    "chapter": "Chương 1: Ứng dụng đạo hàm để khảo sát hàm số",
+    "title": "Buổi 1: Tính đơn điệu của hàm số",
     "date": "2026-12-21",
-    "file": "./tests/buoi-01.json"
+    "questionsCount": 2,
+    "timeLimitMinutes": 15,
+    "file": "./tests/lop-12/toan/chuong-1-buoi-01.json"
+  },
+  {
+    "testId": "TOAN12-C1-B02",
+    "grade": "12",
+    "subject": "Toán",
+    "chapter": "Chương 1: Ứng dụng đạo hàm để khảo sát hàm số",
+    "title": "Buổi 2: Cực trị của hàm số",
+    "date": "2026-12-24",
+    "questionsCount": 2,
+    "timeLimitMinutes": 15,
+    "file": "./tests/lop-12/toan/chuong-1-buoi-02.json"
+  },
+  {
+    "testId": "HOA12-C1-B01",
+    "grade": "12",
+    "subject": "Hóa",
+    "chapter": "Chương 1: Ester – Lipid",
+    "title": "Buổi 1: Cấu tạo, danh pháp và tính chất Ester",
+    "date": "2026-12-21",
+    "questionsCount": 2,
+    "timeLimitMinutes": 10,
+    "file": "./tests/lop-12/hoa/chuong-1-buoi-01.json"
+  },
+  {
+    "testId": "SINH12-C1-B01",
+    "grade": "12",
+    "subject": "Sinh",
+    "chapter": "Chương 1: Di truyền phân tử",
+    "title": "Buổi 1: Cấu trúc DNA và cơ chế tái bản",
+    "date": "2026-12-21",
+    "questionsCount": 2,
+    "timeLimitMinutes": 10,
+    "file": "./tests/lop-12/sinh/chuong-1-buoi-01.json"
+  },
+  {
+    "testId": "TOAN11-C1-B01",
+    "grade": "11",
+    "subject": "Toán",
+    "chapter": "Chương 1: Hàm số lượng giác và phương trình lượng giác",
+    "title": "Buổi 1: Góc lượng giác và công thức cơ bản",
+    "date": "2026-12-21",
+    "questionsCount": 2,
+    "timeLimitMinutes": 15,
+    "file": "./tests/lop-11/toan/chuong-1-buoi-01.json"
+  },
+  {
+    "testId": "HOA11-C1-B01",
+    "grade": "11",
+    "subject": "Hóa",
+    "chapter": "Chương 1: Cân bằng hóa học",
+    "title": "Buổi 1: Phản ứng thuận nghịch và hằng số cân bằng",
+    "date": "2026-12-21",
+    "questionsCount": 2,
+    "timeLimitMinutes": 10,
+    "file": "./tests/lop-11/hoa/chuong-1-buoi-01.json"
+  },
+  {
+    "testId": "SINH11-C1-B01",
+    "grade": "11",
+    "subject": "Sinh",
+    "chapter": "Chương 1: Trao đổi chất và chuyển hóa năng lượng ở sinh vật",
+    "title": "Buổi 1: Trao đổi nước và khoáng ở thực vật",
+    "date": "2026-12-21",
+    "questionsCount": 2,
+    "timeLimitMinutes": 10,
+    "file": "./tests/lop-11/sinh/chuong-1-buoi-01.json"
   }
 ]

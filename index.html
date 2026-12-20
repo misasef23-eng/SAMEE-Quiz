@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SAMEE Quiz — Kiểm tra sau buổi học</title>
+  <title>SAMEE Quiz — Kho đề kiểm tra sau buổi học</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -16,25 +16,20 @@
   <div id="site-header"></div>
 
   <main class="page-main">
-    <div class="container narrow">
-      <!-- Khối giới thiệu & chọn đề -->
+    <div class="container">
+      <!-- Màn hình chọn đề -->
       <div id="setup-wrapper">
         <section class="hero-banner">
-          <span class="hero-eyebrow">Đánh giá nhanh sau buổi học</span>
-          <h1>Sẵn sàng kiểm tra kiến thức cùng SAMEE Quiz</h1>
+          <span class="hero-eyebrow">Kho đề ôn tập theo Khối • Môn • Chương</span>
+          <h1>Kiểm tra kiến thức sau buổi học cùng SAMEE Quiz</h1>
           <p>
-            Hoàn thành bài kiểm tra ngắn để củng cố kiến thức vừa học, xem lời giải chi tiết ngay lập tức và lưu lại tiến độ của bạn.
+            Nhập mã học sinh một lần, chọn Khối lớp và Môn học rồi bấm trực tiếp vào đề của buổi học để làm bài và xem lời giải chi tiết.
           </p>
-          <div class="steps-strip">
-            <div class="step-chip"><strong>01.</strong> Nhập mã học sinh & chọn đề</div>
-            <div class="step-chip"><strong>02.</strong> Làm bài & xem giải thích</div>
-            <div class="step-chip"><strong>03.</strong> Xuất file gửi GV khi tổng kết</div>
-          </div>
         </section>
 
-        <div class="card" id="setup-card">
-          <h2 style="margin: 0 0 16px; font-size: 18px;">Thông tin làm bài</h2>
-          <div class="grid-2">
+        <!-- Thanh thông tin học sinh -->
+        <div class="card">
+          <div class="student-bar">
             <div>
               <label for="student-id">Mã số học sinh *</label>
               <input id="student-id" placeholder="Ví dụ: HS01" required />
@@ -43,24 +38,32 @@
               <label for="student-name">Họ và tên (không bắt buộc)</label>
               <input id="student-name" placeholder="Ví dụ: Nguyễn Minh Anh" />
             </div>
+            <div>
+              <button id="export-btn" type="button" class="secondary">Xuất file kết quả (.json)</button>
+            </div>
           </div>
-          <div style="margin-top: 14px;">
-            <label for="test-select">Chọn đề kiểm tra</label>
-            <select id="test-select"></select>
-          </div>
-
-          <div class="row" style="margin-top: 18px;">
-            <button id="start-btn" type="button">Bắt đầu làm bài →</button>
-          </div>
-
           <div class="local-status-bar">
-            <span class="muted" id="local-count-text">Chưa có bài làm nào được lưu trên máy này.</span>
-            <button id="export-btn" type="button" class="secondary btn-sm">Xuất file kết quả (.json)</button>
+            <span class="muted" id="local-count-text" style="font-size: 13px;">Chưa có bài làm nào được lưu trên máy này.</span>
+            <span class="muted" style="font-size: 12.5px;">Trạng thái "Đã làm" trên từng thẻ sẽ tự cập nhật theo Mã HS</span>
           </div>
+        </div>
+
+        <!-- Kho đề phân tầng: Khối -> Môn -> Chương -> Thẻ đề -->
+        <div class="card">
+          <div class="catalog-header">
+            <div class="grade-tabs" id="grade-tabs" role="tablist" aria-label="Chọn khối lớp"></div>
+            <div class="search-box">
+              <input id="test-search" type="search" placeholder="Tìm nhanh tên buổi, chương, mã đề..." />
+            </div>
+          </div>
+
+          <div class="subject-pills" id="subject-pills" role="tablist" aria-label="Chọn môn học"></div>
+
+          <div id="catalog-container"></div>
         </div>
       </div>
 
-      <!-- Khối làm bài -->
+      <!-- Màn hình đang làm bài -->
       <div id="quiz-section" class="hidden">
         <div class="quiz-topbar">
           <div class="row" style="justify-content: space-between;">
@@ -82,11 +85,14 @@
 
         <div class="card row" style="justify-content: space-between;">
           <span class="muted" id="submit-status">Kiểm tra kỹ các câu trước khi nộp bài nhé.</span>
-          <button id="submit-btn" type="button">Nộp bài kiểm tra</button>
+          <div class="row">
+            <button id="cancel-btn" type="button" class="secondary">Quay lại kho đề</button>
+            <button id="submit-btn" type="button">Nộp bài kiểm tra</button>
+          </div>
         </div>
       </div>
 
-      <!-- Khối kết quả -->
+      <!-- Màn hình kết quả -->
       <div id="result-section" class="card hidden"></div>
     </div>
   </main>

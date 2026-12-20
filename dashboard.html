@@ -23,7 +23,7 @@
         <div class="page-title-bar">
           <div>
             <h1>Dashboard Tổng kết</h1>
-            <div class="muted" style="font-size: 13.5px;">Nhập dữ liệu học sinh, phân tích chuyên đề yếu và xuất báo cáo PDF A4</div>
+            <div class="muted" style="font-size: 13.5px;">Lọc theo Khối, Môn học, Học sinh & xuất báo cáo PDF A4</div>
           </div>
           <div class="row">
             <input type="file" id="import-input" accept=".json" multiple hidden />
@@ -34,13 +34,30 @@
           </div>
         </div>
 
-        <div class="grid-3">
+        <div class="grid-5">
           <div>
-            <label for="filter-student">Lọc theo mã học sinh</label>
+            <label for="filter-grade">Khối lớp</label>
+            <select id="filter-grade">
+              <option value="">Tất cả khối</option>
+              <option value="12">Lớp 12</option>
+              <option value="11">Lớp 11</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-subject">Môn học</label>
+            <select id="filter-subject">
+              <option value="">Tất cả môn</option>
+              <option value="Toán">Toán</option>
+              <option value="Hóa">Hóa</option>
+              <option value="Sinh">Sinh</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-student">Mã học sinh</label>
             <select id="filter-student"><option value="">Tất cả học sinh</option></select>
           </div>
           <div>
-            <label for="filter-test">Lọc theo bài kiểm tra</label>
+            <label for="filter-test">Bài kiểm tra</label>
             <select id="filter-test"><option value="">Tất cả bài kiểm tra</option></select>
           </div>
           <div>
@@ -64,7 +81,6 @@
           <div class="report-meta" id="report-meta"></div>
         </div>
 
-        <!-- KPI Cards -->
         <div class="kpi-grid">
           <div class="kpi">
             <div class="muted">Số bài đã làm</div>
@@ -85,7 +101,6 @@
           </div>
         </div>
 
-        <!-- Charts -->
         <div class="charts-grid">
           <div class="chart-box">
             <h4>Xu hướng điểm số (thang 10)</h4>
@@ -101,7 +116,6 @@
           </div>
         </div>
 
-        <!-- Bảng chi tiết -->
         <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
           <strong style="font-size: 15px;">Lịch sử bài làm</strong>
           <span class="muted no-print" style="font-size: 12.5px;">Bấm vào từng dòng để xem chi tiết câu làm</span>
@@ -112,6 +126,7 @@
               <tr>
                 <th>Ngày</th>
                 <th>Học sinh</th>
+                <th>Môn / Khối</th>
                 <th>Bài kiểm tra</th>
                 <th>Điểm</th>
                 <th>Chuyên đề cần ôn</th>
@@ -122,7 +137,6 @@
           </table>
         </div>
 
-        <!-- Nhận xét của giáo viên -->
         <div class="note-box empty-note" id="note-box">
           <strong>Nhận xét của giáo viên</strong>
           <textarea

@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 
 const LOCAL_KEY = 'samee_quiz_submissions_v1';
+const PROFILE_KEY = 'samee_quiz_student_profile_v1';
 
 export function getLocalResults() {
   return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
@@ -8,6 +9,18 @@ export function getLocalResults() {
 
 function saveLocal(list) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+}
+
+export function getSavedProfile() {
+  try {
+    return JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+export function saveProfile(studentId, studentName) {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify({ studentId, studentName }));
 }
 
 export function getRowKey(r) {

@@ -6,14 +6,14 @@ const INFO_CONTENT = {
     html: `
       <p><strong>1. Dành cho Học sinh:</strong></p>
       <ul>
-        <li>Nhập đúng <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>HS01</code>) và chọn đề kiểm tra của buổi học.</li>
-        <li>Hoàn thành bài trong thời gian quy định rồi bấm <strong>Nộp bài</strong> để xem điểm và giải thích chi tiết.</li>
-        <li>Kết quả tự động lưu an toàn trên thiết bị. Khi giáo viên yêu cầu tổng kết, bấm <strong>Xuất file kết quả (.json)</strong> và gửi qua kênh lớp học.</li>
+        <li>Nhập đúng <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>HS01</code>) — hệ thống sẽ tự ghi nhớ cho các lần sau.</li>
+        <li>Chọn <strong>Khối lớp</strong> (mặc định mở sẵn Lớp 12) → chọn <strong>Môn học</strong> (Toán, Hóa, Sinh) → bấm <strong>Làm bài →</strong> trên thẻ đề của chương tương ứng.</li>
+        <li>Khi giáo viên yêu cầu tổng kết tuần/tháng, bấm <strong>Xuất file kết quả (.json)</strong> và gửi qua kênh lớp học.</li>
       </ul>
       <p><strong>2. Dành cho Giáo viên:</strong></p>
       <ul>
-        <li>Vào trang <strong>Dashboard GV</strong> → bấm <strong>Nhập dữ liệu HS</strong> để gộp cùng lúc nhiều file <code>.json</code> (tự động lọc trùng).</li>
-        <li>Lọc theo Mã HS, Bài kiểm tra, Tuần hoặc Tháng, ghi thêm nhận xét rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
+        <li>Vào trang <strong>Dashboard GV</strong> → bấm <strong>Nhập dữ liệu HS</strong> để gộp nhiều file <code>.json</code> cùng lúc (tự lọc trùng).</li>
+        <li>Lọc theo Khối, Môn học, Mã HS, Bài kiểm tra và Tuần/Tháng, nhập nhận xét rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
       </ul>
     `
   },
@@ -21,9 +21,9 @@ const INFO_CONTENT = {
     title: 'Lộ trình nâng cấp SAMEE Quiz',
     html: `
       <ul>
-        <li><strong>v2.0 (Hiện tại):</strong> Trắc nghiệm A/B/C/D, công thức KaTeX, lưu cục bộ, xuất/nhập JSON lọc trùng, Dashboard biểu đồ & xuất báo cáo PDF A4.</li>
-        <li><strong>v2.1 (Dự kiến):</strong> Hỗ trợ dạng câu hỏi <em>Đúng / Sai</em> nhiều ý và <em>Trả lời ngắn</em> (chuẩn cấu trúc đề mới).</li>
-        <li><strong>v2.2 (Dự kiến):</strong> Kích hoạt đồng bộ trực tuyến qua Google Sheets (<code>backend/Code.gs</code>) khi quy mô lớp mở rộng.</li>
+        <li><strong>v2.1 (Hiện tại):</strong> Phân loại đề 3 tầng (Khối lớp 12/11 → Môn Toán/Hóa/Sinh → Chương/Chủ đề), thẻ đề có trạng thái làm bài, công thức KaTeX, Dashboard biểu đồ & xuất PDF A4.</li>
+        <li><strong>v2.2 (Dự kiến):</strong> Hỗ trợ dạng câu hỏi <em>Đúng / Sai</em> nhiều ý và <em>Trả lời ngắn</em> (chuẩn cấu trúc đề mới).</li>
+        <li><strong>v2.3 (Dự kiến):</strong> Kích hoạt đồng bộ trực tuyến qua Google Sheets (<code>backend/Code.gs</code>) khi quy mô lớp mở rộng.</li>
       </ul>
     `
   },
@@ -88,7 +88,7 @@ export function initLayout(activePage = 'quiz') {
                 <img src="./assets/samee-logo-light.png" alt="SAMEE Logo" class="footer-logo" />
               </a>
               <p class="footer-desc">
-                Nền tảng kiểm tra sau buổi học tối giản, hiển thị công thức chuẩn KaTeX và tổng kết tiến độ chi tiết theo tuần/tháng.
+                Nền tảng kiểm tra sau buổi học tối giản, tổ chức theo Khối lớp – Môn học – Chương, hiển thị công thức KaTeX và tổng kết tiến độ theo tuần/tháng.
               </p>
               <div class="footer-badges">
                 <span class="footer-tag">Privacy-First</span>
@@ -100,7 +100,7 @@ export function initLayout(activePage = 'quiz') {
             <div class="footer-col">
               <h4>Khám phá</h4>
               <ul>
-                <li><a href="./index.html">Trang làm bài kiểm tra</a></li>
+                <li><a href="./index.html">Kho đề kiểm tra</a></li>
                 <li><a href="./dashboard.html">Dashboard tổng kết GV</a></li>
                 <li><button type="button" class="footer-link-btn" data-info="guide">Hướng dẫn sử dụng</button></li>
                 <li><button type="button" class="footer-link-btn" data-info="roadmap">Lộ trình cập nhật</button></li>
@@ -146,7 +146,6 @@ export function initLayout(activePage = 'quiz') {
     `;
   }
 
-  // Gắn sự kiện mở modal cho các nút Chính sách / Khám phá / Hướng dẫn
   const infoModal = document.getElementById('info-modal');
   const infoTitle = document.getElementById('info-modal-title');
   const infoBody = document.getElementById('info-modal-body');

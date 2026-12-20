@@ -1,0 +1,39 @@
+{
+  "testId": "SINH12-C1-B01",
+  "grade": "12",
+  "subject": "Sinh",
+  "chapter": "Chương 1: Di truyền phân tử",
+  "title": "Buổi 1: Cấu trúc DNA và cơ chế tái bản",
+  "date": "2026-12-21",
+  "timeLimitMinutes": 10,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "tag": "Cấu trúc DNA",
+      "question": "Trong phân tử DNA mạch kép, các nucleotide giữa hai mạch liên kết với nhau bằng loại liên kết nào theo nguyên tắc bổ sung?",
+      "options": [
+        "Liên kết hydrogen",
+        "Liên kết phosphodiester",
+        "Liên kết peptide",
+        "Liên kết disulfide"
+      ],
+      "answer": 0,
+      "explanation": "Giữa hai mạch đơn DNA, A liên kết với T bằng 2 liên kết hydrogen, G liên kết với C bằng 3 liên kết hydrogen."
+    },
+    {
+      "id": "q2",
+      "type": "mcq",
+      "tag": "Tái bản DNA",
+      "question": "Trong quá trình tái bản DNA, enzyme nào có vai trò lắp ráp các nucleotide tự do theo chiều $5' \\rightarrow 3'$ để tổng hợp mạch mới?",
+      "options": [
+        "DNA polymerase",
+        "RNA polymerase",
+        "Ligase",
+        "Helicase"
+      ],
+      "answer": 0,
+      "explanation": "DNA polymerase chỉ tổng hợp mạch mới theo chiều $5' \\rightarrow 3'$ dựa trên mạch khuôn."
+    }
+  ]
+}

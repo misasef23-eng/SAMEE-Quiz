@@ -10,6 +10,8 @@ import { initLayout } from './layout.js';
 
 initLayout('dashboard');
 
+const filterGrade = document.getElementById('filter-grade');
+const filterSubject = document.getElementById('filter-subject');
 const filterStudent = document.getElementById('filter-student');
 const filterTest = document.getElementById('filter-test');
 const filterPeriod = document.getElementById('filter-period');
@@ -30,7 +32,7 @@ const modalSubtitle = document.getElementById('modal-subtitle');
 const modalBody = document.getElementById('modal-body');
 
 let allRows = [];
-let testIndexMap = {};
+let testMetaMap = {};
 let testCache = {};
 let scoreChart = null;
 let tagChart = null;
@@ -45,6 +47,23 @@ function getScoreClass(s) {
   if (s >= 6.5) return 'score-mid';
   if (s >= 5) return 'score-low';
   return 'score-bad';
+}
+
+function getSubjectClass(subject) {
+  if (subject === 'Toán') return 'subj-toan';
+  if (subject === 'Hóa') return 'subj-hoa';
+  if (subject === 'Sinh') return 'subj-sinh';
+  return '';
+}
+
+function enrichRow(r) {
+  const meta = testMetaMap[r.testId] || {};
+  return {
+    ...r,
+    grade: String(r.grade || meta.grade || ''),
+    subject: r.subject || meta.subject || '',
+    chapter: r.chapter || meta.chapter || ''
+  };
 }
 
 function renderMath(el) {
@@ -63,19 +82,19 @@ async function loadTestIndex() {
     const res = await fetch('./tests/index.json');
     const list = await res.json();
     list.forEach((t) => {
-      testIndexMap[t.testId] = t.file;
+      testMetaMap[t.testId] = t;
     });
   } catch {
-    testIndexMap = {};
+    testMetaMap = {};
   }
 }
 
 async function getTestData(testId) {
   if (testCache[testId]) return testCache[testId];
-  const file = testIndexMap[testId];
-  if (!file) return null;
+  const meta = testMetaMap[testId];
+  if (!meta || !meta.file) return null;
   try {
-    const res = await fetch(file);
+    const res = await fetch(meta.file);
     const data = await res.json();
     testCache[testId] = data;
     return data;
@@ -122,11 +141,13 @@ function populateFilters() {
   filterTest.value = testMap.has(prevTid) ? prevTid : '';
 }
 
-function getPreviousPeriodAvg(sid, tid, period, now) {
+function getPreviousPeriodAvg(grade, subject, sid, tid, period, now) {
   if (period !== 'week' && period !== 'month') return null;
   const days = period === 'week' ? 7 : 30;
   const ms = days * 86400000;
   const prevRows = allRows.filter((r) => {
+    if (grade && r.grade !== grade) return false;
+    if (subject && r.subject !== subject) return false;
     if (sid && r.studentId !== sid) return false;
     if (tid && r.testId !== tid) return false;
     const diff = now - new Date(r.timestamp).getTime();
@@ -220,8 +241,10 @@ function renderCharts(filtered) {
 
 async function openDetailModal(row) {
   const dateStr = new Date(row.timestamp).toLocaleString('vi-VN');
+  const scope = [row.subject, row.grade ? `Lớp ${row.grade}` : ''].filter(Boolean).join(' ');
   modalTitle.textContent = `${row.testTitle} — ${row.score}/${row.total}`;
-  modalSubtitle.textContent = `Mã HS: ${row.studentId}${row.studentName ? ' (' + row.studentName + ')' : ''} • Nộp lúc ${dateStr}`;
+  modalSubtitle.textContent =
+    `Mã HS: ${row.studentId}${row.studentName ? ' (' + row.studentName + ')' : ''}${scope ? ' • ' + scope : ''} • Nộp lúc ${dateStr}`;
 
   let parsedAnswers = {};
   try {
@@ -271,12 +294,16 @@ async function openDetailModal(row) {
 }
 
 function render() {
+  const grade = filterGrade.value;
+  const subject = filterSubject.value;
   const sid = filterStudent.value;
   const tid = filterTest.value;
   const period = filterPeriod.value;
   const now = Date.now();
 
   const filtered = allRows.filter((row) => {
+    if (grade && row.grade !== grade) return false;
+    if (subject && row.subject !== subject) return false;
     if (sid && row.studentId !== sid) return false;
     if (tid && row.testId !== tid) return false;
     const t = new Date(row.timestamp).getTime();
@@ -286,12 +313,17 @@ function render() {
   });
 
   const studentLabel = sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
+  const scopeLabel = [
+    grade ? `Lớp ${grade}` : 'Tất cả khối',
+    subject ? `Môn ${subject}` : 'Tất cả môn'
+  ].join(' • ');
   const periodLabel =
     period === 'week' ? '7 ngày gần nhất (Tuần)' : period === 'month' ? '30 ngày gần nhất (Tháng)' : 'Toàn bộ thời gian';
+
   document.getElementById('report-meta').innerHTML = `
     <div><strong>Đối tượng:</strong> ${studentLabel}</div>
-    <div><strong>Kỳ báo cáo:</strong> ${periodLabel}</div>
-    <div><strong>Ngày xuất:</strong> ${new Date().toLocaleDateString('vi-VN')}</div>
+    <div><strong>Phạm vi:</strong> ${scopeLabel}</div>
+    <div><strong>Kỳ báo cáo:</strong> ${periodLabel} • Xuất ${new Date().toLocaleDateString('vi-VN')}</div>
   `;
 
   document.getElementById('kpi-count').textContent = filtered.length;
@@ -301,7 +333,7 @@ function render() {
   document.getElementById('kpi-avg').textContent = avg.toFixed(1);
 
   const deltaEl = document.getElementById('kpi-delta');
-  const prevAvg = getPreviousPeriodAvg(sid, tid, period, now);
+  const prevAvg = getPreviousPeriodAvg(grade, subject, sid, tid, period, now);
   if (prevAvg !== null && scores10.length) {
     const diff = avg - prevAvg;
     const sign = diff >= 0 ? '▲ +' : '▼ ';
@@ -325,7 +357,7 @@ function render() {
 
   const tbody = document.getElementById('table-body');
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>';
     return;
   }
 
@@ -335,10 +367,14 @@ function render() {
       const dateStr = new Date(r.timestamp).toLocaleDateString('vi-VN');
       const key = getRowKey(r);
       const s10 = toScale10(r);
+      const subjTag = r.subject
+        ? `<span class="subj-tag ${getSubjectClass(r.subject)}">${r.subject}${r.grade ? ' ' + r.grade : ''}</span>`
+        : '—';
       return `
       <tr class="clickable" data-idx="${idx}">
         <td>${dateStr}</td>
         <td><strong>${r.studentId}</strong>${r.studentName ? `<div class="muted" style="font-size:12px;">${r.studentName}</div>` : ''}</td>
+        <td>${subjTag}</td>
         <td>${r.testTitle}</td>
         <td><span class="score-pill ${getScoreClass(s10)}">${s10.toFixed(1)}</span> <span class="muted">(${r.score}/${r.total})</span></td>
         <td>${r.wrongTags || '—'}</td>
@@ -361,7 +397,7 @@ function render() {
     btn.addEventListener('click', () => {
       if (!confirm('Xóa bài làm này khỏi máy?')) return;
       const key = decodeURIComponent(btn.dataset.key);
-      allRows = deleteLocalResult(key);
+      allRows = deleteLocalResult(key).map(enrichRow);
       populateFilters();
       render();
     });
@@ -374,6 +410,8 @@ noteInput.addEventListener('input', () => {
   noteBox.classList.toggle('empty-note', !val);
 });
 
+filterGrade.addEventListener('change', render);
+filterSubject.addEventListener('change', render);
 filterStudent.addEventListener('change', render);
 filterTest.addEventListener('change', render);
 filterPeriod.addEventListener('change', render);
@@ -411,7 +449,7 @@ importInput.addEventListener('change', async (e) => {
   importInput.value = '';
   alert(`Đã nhập thêm ${totalAdded} bài làm mới (tự động bỏ qua bài trùng).`);
 
-  allRows = await fetchAllResults();
+  allRows = (await fetchAllResults()).map(enrichRow);
   populateFilters();
   render();
 });
@@ -423,7 +461,7 @@ detailModal.addEventListener('click', (e) => {
 
 async function init() {
   await loadTestIndex();
-  allRows = await fetchAllResults();
+  allRows = (await fetchAllResults()).map(enrichRow);
   populateFilters();
   render();
 }

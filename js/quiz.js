@@ -1,18 +1,34 @@
-import { submitResult, downloadLocalResults, getLocalResults } from './api.js';
+import {
+  submitResult,
+  downloadLocalResults,
+  getLocalResults,
+  getSavedProfile,
+  saveProfile
+} from './api.js';
+import { CONFIG } from './config.js';
 import { initLayout } from './layout.js';
 
 initLayout('quiz');
 
-const testSelect = document.getElementById('test-select');
-const startBtn = document.getElementById('start-btn');
-const submitBtn = document.getElementById('submit-btn');
+const studentIdInput = document.getElementById('student-id');
+const studentNameInput = document.getElementById('student-name');
+const gradeTabsEl = document.getElementById('grade-tabs');
+const subjectPillsEl = document.getElementById('subject-pills');
+const searchInput = document.getElementById('test-search');
+const catalogContainer = document.getElementById('catalog-container');
+const localCountText = document.getElementById('local-count-text');
+
 const setupWrapper = document.getElementById('setup-wrapper');
 const quizSection = document.getElementById('quiz-section');
 const quizForm = document.getElementById('quiz-form');
+const submitBtn = document.getElementById('submit-btn');
+const cancelBtn = document.getElementById('cancel-btn');
 const resultSection = document.getElementById('result-section');
-const localCountText = document.getElementById('local-count-text');
 
 let testList = [];
+let selectedGrade = CONFIG.DEFAULT_GRADE || '12';
+let selectedSubject = 'all';
+let searchQuery = '';
 let currentTest = null;
 let timerInterval = null;
 
@@ -27,20 +43,193 @@ function renderMath(el) {
   }
 }
 
-function updateLocalCounter() {
-  const count = getLocalResults().length;
-  localCountText.textContent = count
-    ? `Đang lưu cục bộ ${count} bài làm trên trình duyệt này.`
-    : 'Chưa có bài làm nào được lưu trên máy này.';
+function getSubjectClass(subject) {
+  if (subject === 'Toán') return 'subj-toan';
+  if (subject === 'Hóa') return 'subj-hoa';
+  if (subject === 'Sinh') return 'subj-sinh';
+  return '';
 }
 
-async function init() {
-  updateLocalCounter();
-  const res = await fetch('./tests/index.json');
-  testList = await res.json();
-  testSelect.innerHTML = testList
-    .map((t, i) => `<option value="${i}">${t.title} (${t.date})</option>`)
+function updateLocalCounter() {
+  const sid = studentIdInput.value.trim();
+  const all = getLocalResults();
+  const mine = sid ? all.filter((r) => r.studentId === sid) : all;
+  if (!all.length) {
+    localCountText.textContent = 'Chưa có bài làm nào được lưu trên máy này.';
+  } else if (sid) {
+    localCountText.textContent = `Mã HS ${sid}: đã lưu ${mine.length} lượt làm bài (tổng trên máy: ${all.length}).`;
+  } else {
+    localCountText.textContent = `Đang lưu cục bộ ${all.length} bài làm trên trình duyệt này.`;
+  }
+}
+
+function getLatestAttemptMap(studentId) {
+  const map = new Map();
+  if (!studentId) return map;
+  const rows = getLocalResults()
+    .filter((r) => r.studentId === studentId)
+    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  rows.forEach((r) => map.set(r.testId, r));
+  return map;
+}
+
+function renderGradeTabs() {
+  const tabs = [
+    ...CONFIG.GRADES,
+    { id: 'all', label: 'Tất cả khối' }
+  ];
+
+  gradeTabsEl.innerHTML = tabs
+    .map((g) => {
+      const count = g.id === 'all'
+        ? testList.length
+        : testList.filter((t) => String(t.grade) === String(g.id)).length;
+      const isActive = selectedGrade === g.id;
+      return `
+        <button type="button" class="grade-tab ${isActive ? 'active' : ''}" data-grade="${g.id}">
+          <span>${g.label}</span>
+          ${g.badge ? `<span class="grade-priority-badge">${g.badge}</span>` : ''}
+          <span style="font-size:12px; opacity:0.8;">(${count})</span>
+        </button>`;
+    })
     .join('');
+
+  gradeTabsEl.querySelectorAll('.grade-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedGrade = btn.dataset.grade;
+      renderGradeTabs();
+      renderSubjectPills();
+      renderCatalog();
+    });
+  });
+}
+
+function renderSubjectPills() {
+  const inGrade = selectedGrade === 'all'
+    ? testList
+    : testList.filter((t) => String(t.grade) === String(selectedGrade));
+
+  const subjects = ['all', ...CONFIG.SUBJECTS];
+
+  subjectPillsEl.innerHTML = subjects
+    .map((subj) => {
+      const count = subj === 'all'
+        ? inGrade.length
+        : inGrade.filter((t) => t.subject === subj).length;
+      const label = subj === 'all' ? 'Tất cả môn' : subj;
+      const isActive = selectedSubject === subj;
+      return `
+        <button type="button" class="subject-pill ${isActive ? 'active' : ''}" data-subject="${subj}">
+          <span>${label}</span>
+          <span class="pill-count">${count}</span>
+        </button>`;
+    })
+    .join('');
+
+  subjectPillsEl.querySelectorAll('.subject-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedSubject = btn.dataset.subject;
+      renderSubjectPills();
+      renderCatalog();
+    });
+  });
+}
+
+function renderCatalog() {
+  const sid = studentIdInput.value.trim();
+  const attemptMap = getLatestAttemptMap(sid);
+  const q = searchQuery.trim().toLowerCase();
+
+  const filtered = testList.filter((t) => {
+    if (selectedGrade !== 'all' && String(t.grade) !== String(selectedGrade)) return false;
+    if (selectedSubject !== 'all' && t.subject !== selectedSubject) return false;
+    if (q) {
+      const hay = `${t.title} ${t.chapter} ${t.testId} ${t.subject} lớp ${t.grade}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    catalogContainer.innerHTML = `
+      <div style="text-align:center; padding:32px 12px;" class="muted">
+        Không tìm thấy đề kiểm tra nào phù hợp bộ lọc hiện tại.
+      </div>`;
+    return;
+  }
+
+  // Nhóm theo Khối + Môn + Chương (giữ đúng thứ tự ưu tiên Lớp 12 trước)
+  const groups = new Map();
+  filtered.forEach((t) => {
+    const groupKey = `${t.grade}__${t.subject}__${t.chapter}`;
+    if (!groups.has(groupKey)) {
+      groups.set(groupKey, {
+        grade: t.grade,
+        subject: t.subject,
+        chapter: t.chapter,
+        items: []
+      });
+    }
+    groups.get(groupKey).items.push(t);
+  });
+
+  let groupIdx = 0;
+  catalogContainer.innerHTML = [...groups.values()]
+    .map((g) => {
+      const isOpen = groupIdx === 0 || Boolean(q);
+      groupIdx += 1;
+      const cardsHtml = g.items
+        .map((t) => {
+          const prev = attemptMap.get(t.testId);
+          let statusHtml = '<span class="status-pill status-todo">Chưa làm</span>';
+          let btnText = 'Làm bài →';
+          if (prev) {
+            const s10 = Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0';
+            statusHtml = `<span class="status-pill status-done">Đã làm • ${s10}/10</span>`;
+            btnText = 'Làm lại →';
+          }
+          return `
+            <article class="test-card">
+              <div>
+                <div class="test-card-top">
+                  <span class="test-code">${t.testId}</span>
+                  ${statusHtml}
+                </div>
+                <div class="test-card-title">${t.title}</div>
+                <div class="test-meta">
+                  <span>📝 ${t.questionsCount ?? '—'} câu</span>
+                  <span>⏱ ${t.timeLimitMinutes ?? '—'} phút</span>
+                  <span>📅 ${t.date}</span>
+                </div>
+              </div>
+              <div class="test-card-footer">
+                <button type="button" class="btn-sm start-test-btn" data-testid="${t.testId}">${btnText}</button>
+              </div>
+            </article>`;
+        })
+        .join('');
+
+      return `
+        <details class="chapter-group" ${isOpen ? 'open' : ''}>
+          <summary>
+            <div class="chapter-title-wrap">
+              <span class="chapter-chevron">▶</span>
+              <span class="subj-tag ${getSubjectClass(g.subject)}">${g.subject} ${g.grade}</span>
+              <span>${g.chapter}</span>
+            </div>
+            <span class="muted" style="font-size:12.5px; font-weight:500;">${g.items.length} đề</span>
+          </summary>
+          <div class="tests-grid">${cardsHtml}</div>
+        </details>`;
+    })
+    .join('');
+
+  catalogContainer.querySelectorAll('.start-test-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const testMeta = testList.find((t) => t.testId === btn.dataset.testid);
+      if (testMeta) startQuiz(testMeta);
+    });
+  });
 }
 
 // Tách hàm render theo type để sau này thêm 'true_false' và 'short_answer'
@@ -82,6 +271,7 @@ function updateProgress() {
 }
 
 function startTimer(minutes) {
+  clearInterval(timerInterval);
   const timerEl = document.getElementById('timer');
   if (!minutes) {
     timerEl.classList.add('hidden');
@@ -103,21 +293,26 @@ function startTimer(minutes) {
   timerInterval = setInterval(tick, 1000);
 }
 
-startBtn.addEventListener('click', async () => {
-  const studentId = document.getElementById('student-id').value.trim();
-  const studentName = document.getElementById('student-name').value.trim();
+async function startQuiz(testMeta) {
+  const studentId = studentIdInput.value.trim();
+  const studentName = studentNameInput.value.trim();
   if (!studentId) {
-    alert('Vui lòng nhập Mã số học sinh.');
+    studentIdInput.classList.add('input-alert');
+    studentIdInput.focus();
+    alert('Vui lòng nhập Mã số học sinh ở khung phía trên trước khi làm bài.');
     return;
   }
 
-  const chosen = testList[Number(testSelect.value)];
-  const res = await fetch(chosen.file);
-  currentTest = await res.json();
+  studentIdInput.classList.remove('input-alert');
+  saveProfile(studentId, studentName);
 
-  document.getElementById('quiz-title').textContent = currentTest.title;
+  const res = await fetch(testMeta.file);
+  currentTest = { ...testMeta, ...(await res.json()) };
+
+  document.getElementById('quiz-title').textContent =
+    `[${currentTest.subject} ${currentTest.grade}] ${currentTest.title}`;
   document.getElementById('student-badge').textContent =
-    `Mã HS: ${studentId}${studentName ? ' — ' + studentName : ''}`;
+    `Mã HS: ${studentId}${studentName ? ' — ' + studentName : ''} • ${currentTest.chapter}`;
 
   quizForm.innerHTML = currentTest.questions
     .map(
@@ -133,22 +328,25 @@ startBtn.addEventListener('click', async () => {
     )
     .join('');
 
-  quizForm.addEventListener('change', updateProgress);
+  submitBtn.disabled = false;
+  document.getElementById('submit-status').textContent = 'Kiểm tra kỹ các câu trước khi nộp bài nhé.';
   setupWrapper.classList.add('hidden');
+  resultSection.classList.add('hidden');
   quizSection.classList.remove('hidden');
+
   updateProgress();
   renderMath(quizForm);
   startTimer(currentTest.timeLimitMinutes);
   window.scrollTo({ top: 0, behavior: 'smooth' });
-});
+}
 
 async function handleSubmit() {
   clearInterval(timerInterval);
   submitBtn.disabled = true;
   document.getElementById('submit-status').textContent = 'Đang lưu kết quả...';
 
-  const studentId = document.getElementById('student-id').value.trim();
-  const studentName = document.getElementById('student-name').value.trim();
+  const studentId = studentIdInput.value.trim();
+  const studentName = studentNameInput.value.trim();
   const formData = new FormData(quizForm);
 
   let score = 0;
@@ -179,6 +377,9 @@ async function handleSubmit() {
     timestamp: new Date().toISOString(),
     studentId,
     studentName,
+    grade: String(currentTest.grade || ''),
+    subject: currentTest.subject || '',
+    chapter: currentTest.chapter || '',
     testId: currentTest.testId,
     testTitle: currentTest.title,
     score,
@@ -194,7 +395,7 @@ async function handleSubmit() {
     resultSection.innerHTML = `
       <div class="result-hero">
         <div>
-          <div style="font-size:13px; color:#93c5fd; font-weight:600;">HOÀN THÀNH BÀI KIỂM TRA</div>
+          <div style="font-size:12.5px; color:#93c5fd; font-weight:600;">${currentTest.subject} ${currentTest.grade} • HOÀN THÀNH</div>
           <h2 style="margin:4px 0 4px; font-size:20px;">${currentTest.title}</h2>
           <div style="font-size:13.5px; color:#cbd5e1;">Đã lưu cục bộ cho Mã HS <strong>${studentId}</strong></div>
         </div>
@@ -208,11 +409,18 @@ async function handleSubmit() {
 
       <div class="row" style="margin-top: 16px;">
         <button id="result-export-btn" type="button">Xuất file kết quả (.json)</button>
-        <button type="button" class="secondary" onclick="location.reload()">Làm đề khác</button>
+        <button id="back-catalog-btn" type="button" class="secondary">Quay lại kho đề</button>
       </div>
     `;
     document.getElementById('result-export-btn').addEventListener('click', () => {
       downloadLocalResults(studentId);
+    });
+    document.getElementById('back-catalog-btn').addEventListener('click', () => {
+      resultSection.classList.add('hidden');
+      setupWrapper.classList.remove('hidden');
+      updateLocalCounter();
+      renderCatalog();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     renderMath(resultSection);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -222,11 +430,49 @@ async function handleSubmit() {
   }
 }
 
+quizForm.addEventListener('change', updateProgress);
 submitBtn.addEventListener('click', handleSubmit);
 
+cancelBtn.addEventListener('click', () => {
+  if (!confirm('Thoát bài làm hiện tại? Kết quả chưa nộp sẽ không được lưu.')) return;
+  clearInterval(timerInterval);
+  quizSection.classList.add('hidden');
+  setupWrapper.classList.remove('hidden');
+});
+
 document.getElementById('export-btn').addEventListener('click', () => {
-  const sid = document.getElementById('student-id').value.trim();
+  const sid = studentIdInput.value.trim();
   downloadLocalResults(sid);
 });
+
+studentIdInput.addEventListener('input', () => {
+  studentIdInput.classList.remove('input-alert');
+  saveProfile(studentIdInput.value.trim(), studentNameInput.value.trim());
+  updateLocalCounter();
+  renderCatalog();
+});
+
+studentNameInput.addEventListener('input', () => {
+  saveProfile(studentIdInput.value.trim(), studentNameInput.value.trim());
+});
+
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value;
+  renderCatalog();
+});
+
+async function init() {
+  const saved = getSavedProfile();
+  if (saved.studentId) studentIdInput.value = saved.studentId;
+  if (saved.studentName) studentNameInput.value = saved.studentName;
+  updateLocalCounter();
+
+  const res = await fetch('./tests/index.json');
+  testList = await res.json();
+
+  renderGradeTabs();
+  renderSubjectPills();
+  renderCatalog();
+}
 
 init();

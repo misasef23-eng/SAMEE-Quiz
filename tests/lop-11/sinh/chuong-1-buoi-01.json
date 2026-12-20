@@ -1,0 +1,39 @@
+{
+  "testId": "SINH11-C1-B01",
+  "grade": "11",
+  "subject": "Sinh",
+  "chapter": "Chương 1: Trao đổi chất và chuyển hóa năng lượng ở sinh vật",
+  "title": "Buổi 1: Trao đổi nước và khoáng ở thực vật",
+  "date": "2026-12-21",
+  "timeLimitMinutes": 10,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "tag": "Hấp thụ nước ở rễ",
+      "question": "Nước được hấp thụ từ đất vào tế bào lông hút của rễ chủ yếu theo cơ chế nào?",
+      "options": [
+        "Thẩm thấu (thụ động)",
+        "Vận chuyển chủ động cần ATP",
+        "Nhập bào",
+        "Xuất bào"
+      ],
+      "answer": 0,
+      "explanation": "Nước di chuyển thụ động theo cơ chế thẩm thấu từ nơi có thế nước cao (đất) đến nơi có thế nước thấp hơn (tế bào lông hút)."
+    },
+    {
+      "id": "q2",
+      "type": "mcq",
+      "tag": "Thoát hơi nước",
+      "question": "Ở thực vật trên cạn, con đường thoát hơi nước chủ yếu (khoảng 90%) diễn ra qua:",
+      "options": [
+        "Khí khổng",
+        "Lớp cutin",
+        "Lông hút",
+        "Mạch rây"
+      ],
+      "answer": 0,
+      "explanation": "Thoát hơi nước qua khí khổng chiếm tỉ lệ lớn nhất và có thể điều chỉnh được nhờ cơ chế đóng mở khí khổng."
+    }
+  ]
+}
