@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.7" />
+  <link rel="stylesheet" href="./css/style.css?v=3.8" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -56,12 +56,12 @@
           <div id="saved-tests-list"></div>
         </div>
 
-        <!-- PHẦN 2: SOẠN / CHỈNH SỬA ĐỀ -->
+        <!-- PHẦN 2: THÔNG TIN CHUNG CỦA ĐỀ -->
         <div class="card" id="editor-form-card">
           <div class="page-title-bar" style="margin-bottom: 14px;">
             <div>
               <h2 id="editor-mode-title" style="margin: 0; font-size: 19px;">Soạn đề kiểm tra mới</h2>
-              <div class="muted" style="font-size: 13px;">Điền thông tin buổi học, dán nhanh hoặc nhập từng câu kèm xem trước công thức</div>
+              <div class="muted" style="font-size: 13px;">Điền thông tin buổi học, nhập câu hỏi trực tiếp bằng bàn phím công thức và xem trước ngay</div>
             </div>
             <div class="row">
               <button id="save-test-top-btn" type="button" class="outline-primary btn-sm">Lưu vào kho đề</button>
@@ -115,13 +115,37 @@
           </div>
         </div>
 
-        <!-- Cách 1: Dán nhanh cả đề -->
+        <!-- PHẦN 3 (MẶC ĐỊNH): DANH SÁCH CÂU HỎI & XEM TRƯỚC CÔNG THỨC -->
         <div class="card">
-          <details id="quick-paste-details" open>
+          <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
+            <div class="row" style="gap: 8px;">
+              <strong style="font-size: 16px;">Danh sách câu hỏi &amp; Xem trước công thức</strong>
+              <span class="badge" id="q-count-badge">0 câu</span>
+            </div>
+            <div class="row">
+              <button id="toggle-keypad-btn" type="button" class="outline-primary btn-sm">∑ Bàn phím công thức</button>
+              <button id="add-question-btn" type="button" class="secondary btn-sm">+ Thêm câu hỏi</button>
+            </div>
+          </div>
+
+          <div id="questions-editor-list"></div>
+
+          <div class="row" style="justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+            <button id="add-question-bottom-btn" type="button" class="secondary">+ Thêm câu hỏi</button>
+            <div class="row">
+              <button id="save-test-btn" type="button" class="outline-primary">Lưu vào kho đề</button>
+              <button id="save-share-btn" type="button">Lưu &amp; Chia sẻ cho HS (Zalo / Mess)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PHẦN 4 (PHỤ, ĐỂ XUỐNG DƯỚI): DÁN NHANH CẢ ĐỀ -->
+        <div class="card">
+          <details id="quick-paste-details">
             <summary class="editor-section-summary">
               <div>
                 <strong>Dán nhanh cả đề (tự tách câu hỏi)</strong>
-                <span class="muted" style="font-size: 13px; font-weight: 400; margin-left: 8px;">Gõ LaTeX 1 dấu <code>\</code> bình thường, đánh dấu <code>*</code> trước đáp án đúng</span>
+                <span class="muted" style="font-size: 13px; font-weight: 400; margin-left: 8px;">Dành cho trường hợp đã có sẵn đề dạng văn bản muốn dán một lượt</span>
               </div>
               <span class="chapter-chevron">▶</span>
             </summary>
@@ -144,33 +168,30 @@
             </div>
           </details>
         </div>
-
-        <!-- Danh sách câu hỏi + Xem trước KaTeX -->
-        <div class="card">
-          <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
-            <div>
-              <strong style="font-size: 16px;">Danh sách câu hỏi &amp; Xem trước công thức</strong>
-              <span class="badge" id="q-count-badge" style="margin-left: 8px;">0 câu</span>
-            </div>
-            <button id="add-question-btn" type="button" class="outline-primary btn-sm">+ Thêm câu hỏi</button>
-          </div>
-
-          <div id="questions-editor-list"></div>
-
-          <div class="row" style="justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
-            <button id="add-question-bottom-btn" type="button" class="secondary">+ Thêm câu hỏi</button>
-            <div class="row">
-              <button id="save-test-btn" type="button" class="outline-primary">Lưu vào kho đề</button>
-              <button id="save-share-btn" type="button">Lưu &amp; Chia sẻ cho HS (Zalo / Mess)</button>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   </main>
 
+  <!-- BÀN PHÍM CÔNG THỨC NỔI (CHO NGƯỜI KHÔNG BIẾT LATEX) -->
+  <div id="math-keypad-dock" class="math-keypad-dock hidden no-print" aria-label="Bàn phím công thức Toán Hóa Sinh">
+    <div class="math-keypad-inner">
+      <div class="math-keypad-bar">
+        <div class="math-keypad-tabs" id="math-keypad-tabs">
+          <button type="button" class="mk-tab active" data-mktab="123">123</button>
+          <button type="button" class="mk-tab" data-mktab="fx">f(x)</button>
+          <button type="button" class="mk-tab" data-mktab="sym">#&amp;¬</button>
+        </div>
+        <div class="row" style="gap: 8px;">
+          <span class="muted" id="mk-target-hint" style="font-size: 12px;">Bấm vào ô câu hỏi / đáp án rồi chọn ký hiệu</span>
+          <button type="button" id="mk-close-btn" class="secondary btn-sm">Ẩn ✕</button>
+        </div>
+      </div>
+      <div id="math-keypad-grid" class="math-keypad-grid"></div>
+    </div>
+  </div>
+
   <div id="site-footer"></div>
 
-  <script type="module" src="./js/editor.js?v=3.7"></script>
+  <script type="module" src="./js/editor.js?v=3.8"></script>
 </body>
 </html>

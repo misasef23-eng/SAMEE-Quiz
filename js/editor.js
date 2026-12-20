@@ -780,4 +780,322 @@ async function init() {
   });
 }
 
+
+// ===== BÀN PHÍM CÔNG THỨC (CHO NGƯỜI KHÔNG BIẾT LATEX) =====
+const toggleKeypadBtn = document.getElementById('toggle-keypad-btn');
+const keypadDock = document.getElementById('math-keypad-dock');
+const keypadTabsEl = document.getElementById('math-keypad-tabs');
+const keypadGridEl = document.getElementById('math-keypad-grid');
+const keypadCloseBtn = document.getElementById('mk-close-btn');
+const keypadHintEl = document.getElementById('mk-target-hint');
+
+let activeMathTab = '123';
+let activeMathField = null;
+
+// Mỗi phím: label (hiển thị đẹp), tpl (LaTeX có ký tự | đánh dấu vị trí con trỏ), action (nếu là phím điều khiển)
+const KEYPAD_LAYOUTS = {
+  '123': {
+    left: [
+      { label: '<i>x</i>', tpl: 'x' },
+      { label: '<i>y</i>', tpl: 'y' },
+      { label: '<i>z</i>', tpl: 'z' },
+      { label: 'π', tpl: '\\pi ' },
+
+      { label: '□<sup>2</sup>', tpl: '^{2}|' },
+      { label: '□<sup>□</sup>', tpl: '^{|}' },
+      { label: '√□', tpl: '\\sqrt{|}' },
+      { label: '<i>e</i>', tpl: 'e' },
+
+      { label: '&lt;', tpl: '<' },
+      { label: '&gt;', tpl: '>' },
+      { label: '<span class="mk-frac"><span>□</span><span>□</span></span>', tpl: '\\frac{|}{}' },
+      { label: '|□|', tpl: '| |' },
+
+      { label: '(', tpl: '(' },
+      { label: ')', tpl: ')' },
+      { label: '□<sub>□</sub>', tpl: '_{|}' },
+      { label: ',', tpl: ',' }
+    ],
+    right: [
+      { label: '7', tpl: '7', raw: true },
+      { label: '8', tpl: '8', raw: true },
+      { label: '9', tpl: '9', raw: true },
+      { label: '×', tpl: '\\cdot ' },
+      { label: '÷', tpl: '\\div ' },
+
+      { label: '4', tpl: '4', raw: true },
+      { label: '5', tpl: '5', raw: true },
+      { label: '6', tpl: '6', raw: true },
+      { label: '+', tpl: '+' },
+      { label: '−', tpl: '-' },
+
+      { label: '1', tpl: '1', raw: true },
+      { label: '2', tpl: '2', raw: true },
+      { label: '3', tpl: '3', raw: true },
+      { label: '=', tpl: '=' },
+      { label: '⌫', action: 'backspace', cls: 'mk-ctrl' },
+
+      { label: '0', tpl: '0', raw: true },
+      { label: '.', tpl: '.', raw: true },
+      { label: '‹', action: 'left', cls: 'mk-ctrl' },
+      { label: '›', action: 'right', cls: 'mk-ctrl' },
+      { label: '↵', action: 'enter', cls: 'mk-ctrl' }
+    ]
+  },
+  'fx': {
+    left: [
+      { label: 'sin', tpl: '\\sin(|)' },
+      { label: 'cos', tpl: '\\cos(|)' },
+      { label: 'tan', tpl: '\\tan(|)' },
+
+      { label: 'sin<sup>-1</sup>', tpl: '\\arcsin(|)' },
+      { label: 'cos<sup>-1</sup>', tpl: '\\arccos(|)' },
+      { label: 'tan<sup>-1</sup>', tpl: '\\arctan(|)' },
+
+      { label: 'ln', tpl: '\\ln(|)' },
+      { label: 'log<sub>10</sub>', tpl: '\\log_{10}(|)' },
+      { label: 'log<sub>□</sub>', tpl: '\\log_{|}' },
+
+      { label: '<i>e</i><sup>□</sup>', tpl: 'e^{|}' },
+      { label: '10<sup>□</sup>', tpl: '10^{|}' },
+      { label: '<sup>□</sup>√□', tpl: '\\sqrt[|]{}' }
+    ],
+    right: [
+      { label: '%', tpl: '\\%' },
+      { label: '!', tpl: '!' },
+      { label: '$…$', action: 'wrapMath', cls: 'mk-accent' },
+      { label: '°', tpl: '^\\circ ' },
+
+      { label: '{', tpl: '\\{' },
+      { label: '}', tpl: '\\}' },
+      { label: '≤', tpl: '\\le ' },
+      { label: '≥', tpl: '\\ge ' },
+
+      { label: '<span class="mk-frac"><span>d</span><span>dx</span></span>', tpl: '\\frac{d}{dx}(|)' },
+      { label: '∫', tpl: '\\int_{|}^{} ' },
+      { label: 'lim', tpl: '\\lim_{x \\to |} ' },
+      { label: '⌫', action: 'backspace', cls: 'mk-ctrl' },
+
+      { label: '<i>i</i>', tpl: 'i' },
+      { label: '‹', action: 'left', cls: 'mk-ctrl' },
+      { label: '›', action: 'right', cls: 'mk-ctrl' },
+      { label: '↵', action: 'enter', cls: 'mk-ctrl' }
+    ]
+  },
+  'sym': {
+    left: [
+      { label: '∞', tpl: '\\infty ' },
+      { label: '±', tpl: '\\pm ' },
+      { label: '≠', tpl: '\\ne ' },
+      { label: '≈', tpl: '\\approx ' },
+
+      { label: '⇒', tpl: '\\Rightarrow ' },
+      { label: '⇔', tpl: '\\Leftrightarrow ' },
+      { label: '→', tpl: '\\rightarrow ' },
+      { label: '⇌', tpl: '\\rightleftharpoons ' },
+
+      { label: 't°→', tpl: '\\xrightarrow{t^\\circ} ' },
+      { label: '↓', tpl: '\\downarrow ' },
+      { label: '↑', tpl: '\\uparrow ' },
+      { label: 'Δ', tpl: '\\Delta ' },
+
+      { label: '∈', tpl: '\\in ' },
+      { label: '∉', tpl: '\\notin ' },
+      { label: 'α', tpl: '\\alpha ' },
+      { label: 'β', tpl: '\\beta ' }
+    ],
+    right: [
+      { label: 'H₂O', tpl: '\\text{H}_2\\text{O}' },
+      { label: 'CO₂', tpl: '\\text{CO}_2' },
+      { label: 'H⁺', tpl: '\\text{H}^+' },
+      { label: 'OH⁻', tpl: '\\text{OH}^-' },
+
+      { label: 'Chữ Hóa', tpl: '\\text{|}' },
+      { label: '5\'→3\'', tpl: "5' \\rightarrow 3'" },
+      { label: '°C', tpl: '^\\circ\\text{C}' },
+      { label: '∀', tpl: '\\forall ' },
+
+      { label: '∃', tpl: '\\exists ' },
+      { label: '⊂', tpl: '\\subset ' },
+      { label: '∪', tpl: '\\cup ' },
+      { label: '⌫', action: 'backspace', cls: 'mk-ctrl' },
+
+      { label: '∩', tpl: '\\cap ' },
+      { label: '‹', action: 'left', cls: 'mk-ctrl' },
+      { label: '›', action: 'right', cls: 'mk-ctrl' },
+      { label: '↵', action: 'enter', cls: 'mk-ctrl' }
+    ]
+  }
+};
+
+function isInsideMath(text, pos) {
+  let count = 0;
+  for (let i = 0; i < pos; i++) {
+    if (text[i] === '$' && text[i - 1] !== '\\') count++;
+  }
+  return count % 2 === 1;
+}
+
+function insertIntoActiveField(keyDef) {
+  if (!activeMathField || !document.body.contains(activeMathField)) {
+    const firstInput = questionsListEl.querySelector('.q-text-input');
+    if (firstInput) {
+      activeMathField = firstInput;
+      activeMathField.focus();
+    } else {
+      return;
+    }
+  }
+
+  const el = activeMathField;
+  el.focus();
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  const val = el.value;
+
+  if (keyDef.action === 'backspace') {
+    if (start !== end) {
+      el.value = val.slice(0, start) + val.slice(end);
+      el.setSelectionRange(start, start);
+    } else if (start > 0) {
+      el.value = val.slice(0, start - 1) + val.slice(start);
+      el.setSelectionRange(start - 1, start - 1);
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+
+  if (keyDef.action === 'left') {
+    const p = Math.max(0, start - 1);
+    el.setSelectionRange(p, p);
+    return;
+  }
+
+  if (keyDef.action === 'right') {
+    const p = Math.min(val.length, end + 1);
+    el.setSelectionRange(p, p);
+    return;
+  }
+
+  if (keyDef.action === 'enter') {
+    if (el.tagName === 'TEXTAREA') {
+      el.value = val.slice(0, start) + '\n' + val.slice(end);
+      el.setSelectionRange(start + 1, start + 1);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return;
+  }
+
+  if (keyDef.action === 'wrapMath') {
+    const selected = val.slice(start, end);
+    const wrapped = selected ? `$${selected}$` : '$$';
+    el.value = val.slice(0, start) + wrapped + val.slice(end);
+    const cursor = selected ? start + wrapped.length : start + 1;
+    el.setSelectionRange(cursor, cursor);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+
+  let tpl = keyDef.tpl || '';
+  const inMath = isInsideMath(val, start);
+  const selected = val.slice(start, end);
+
+  // Tự động bọc $...$ nếu đang gõ ngoài vùng công thức (trừ số thuần)
+  const shouldWrap = !inMath && !keyDef.raw;
+  if (tpl.includes('|')) {
+    const parts = tpl.split('|');
+    const inner = parts[0] + selected + parts[1];
+    const finalStr = shouldWrap ? `$${inner}$` : inner;
+    const cursorOffset = (shouldWrap ? 1 : 0) + parts[0].length + selected.length;
+    el.value = val.slice(0, start) + finalStr + val.slice(end);
+    el.setSelectionRange(start + cursorOffset, start + cursorOffset);
+  } else {
+    const finalStr = shouldWrap ? `$${tpl}$` : tpl;
+    const cursorOffset = shouldWrap ? finalStr.length - 1 : finalStr.length;
+    el.value = val.slice(0, start) + finalStr + val.slice(end);
+    el.setSelectionRange(start + cursorOffset, start + cursorOffset);
+  }
+
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function renderMathKeypad() {
+  const layout = KEYPAD_LAYOUTS[activeMathTab];
+  if (!layout) return;
+
+  const leftCols = activeMathTab === 'fx' ? 3 : 4;
+  const rightCols = activeMathTab === '123' ? 5 : 4;
+
+  const renderGroup = (keys, cols, groupName) =>
+    `<div class="mk-group" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">
+      ${keys
+        .map(
+          (k, i) =>
+            `<button type="button" class="mk-key ${k.cls || ''}" data-group="${groupName}" data-idx="${i}">${k.label}</button>`
+        )
+        .join('')}
+    </div>`;
+
+  keypadGridEl.innerHTML =
+    renderGroup(layout.left, leftCols, 'left') + renderGroup(layout.right, rightCols, 'right');
+
+  keypadGridEl.querySelectorAll('.mk-key').forEach((btn) => {
+    // Ngăn không cho nút cướp focus khỏi ô nhập câu hỏi/đáp án
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      const grp = btn.dataset.group;
+      const idx = Number(btn.dataset.idx);
+      const keyDef = layout[grp][idx];
+      if (keyDef) insertIntoActiveField(keyDef);
+    });
+  });
+}
+
+function setKeypadVisible(show) {
+  if (!keypadDock) return;
+  keypadDock.classList.toggle('hidden', !show);
+  document.body.classList.toggle('keypad-open', show);
+  if (toggleKeypadBtn) {
+    toggleKeypadBtn.classList.toggle('active-toggle', show);
+  }
+  if (show) renderMathKeypad();
+}
+
+// Theo dõi ô đang được trỏ chuột trong danh sách câu hỏi
+questionsListEl.addEventListener('focusin', (e) => {
+  const target = e.target;
+  if (target && (target.matches('.q-text-input') || target.matches('.opt-input') || target.matches('.exp-input'))) {
+    activeMathField = target;
+    if (keypadHintEl) {
+      const card = target.closest('.editor-q-card');
+      const qNum = card ? Number(card.dataset.qidx) + 1 : '';
+      let fieldLabel = 'Nội dung câu hỏi';
+      if (target.matches('.opt-input')) fieldLabel = `Đáp án ${LABELS[Number(target.dataset.oi)]}`;
+      if (target.matches('.exp-input')) fieldLabel = 'Giải thích';
+      keypadHintEl.textContent = `Đang chèn vào: Câu ${qNum} — ${fieldLabel}`;
+    }
+  }
+});
+
+if (toggleKeypadBtn) {
+  toggleKeypadBtn.addEventListener('click', () => {
+    setKeypadVisible(keypadDock.classList.contains('hidden'));
+  });
+}
+
+if (keypadCloseBtn) {
+  keypadCloseBtn.addEventListener('click', () => setKeypadVisible(false));
+}
+
+if (keypadTabsEl) {
+  keypadTabsEl.querySelectorAll('.mk-tab').forEach((tabBtn) => {
+    tabBtn.addEventListener('mousedown', (e) => e.preventDefault());
+    tabBtn.addEventListener('click', () => {
+      activeMathTab = tabBtn.dataset.mktab;
+      keypadTabsEl.querySelectorAll('.mk-tab').forEach((b) => b.classList.toggle('active', b === tabBtn));
+      renderMathKeypad();
+    });
+  });
+}
+
 init();

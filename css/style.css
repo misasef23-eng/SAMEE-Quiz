@@ -1088,3 +1088,148 @@ details[open] > .editor-section-summary .chapter-chevron { transform: rotate(90d
     justify-content: flex-start;
   }
 }
+
+
+/* ===== MATH KEYPAD DOCK (NO-LATEX HELPER) ===== */
+body.keypad-open {
+  padding-bottom: 280px;
+}
+
+.active-toggle {
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  border-color: var(--primary) !important;
+}
+
+.math-keypad-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+  background: #eceae7;
+  border-top: 1px solid var(--border-strong);
+  box-shadow: 0 -10px 30px rgba(42, 38, 37, 0.14);
+  padding: 10px 14px 14px;
+}
+
+.math-keypad-inner {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.math-keypad-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.math-keypad-tabs {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.mk-tab {
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  box-shadow: none;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.mk-tab:hover {
+  background: rgba(162, 60, 62, 0.1);
+  color: var(--primary);
+  transform: none;
+}
+.mk-tab.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.math-keypad-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 12px;
+}
+
+.mk-group {
+  display: grid;
+  gap: 6px;
+}
+
+.mk-key {
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid #dcd7d2;
+  border-radius: 9px;
+  padding: 9px 4px;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 500;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.mk-key:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary-deep);
+  transform: none;
+}
+.mk-key:active {
+  background: var(--primary-tint);
+}
+
+.mk-key.mk-ctrl {
+  background: #d8d4cf;
+  border-color: #c8c3bd;
+  font-weight: 700;
+}
+.mk-key.mk-ctrl:hover {
+  background: #cbc6c0;
+  color: var(--text);
+}
+
+.mk-key.mk-accent {
+  background: var(--primary-tint);
+  border-color: var(--primary-border);
+  color: var(--primary-deep);
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+.mk-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  line-height: 1.05;
+}
+.mk-frac span:first-child {
+  border-bottom: 1px solid currentColor;
+  padding: 0 3px 1px;
+}
+.mk-frac span:last-child {
+  padding-top: 1px;
+}
+
+@media (max-width: 720px) {
+  body.keypad-open { padding-bottom: 380px; }
+  .math-keypad-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .mk-key {
+    min-height: 38px;
+    font-size: 14px;
+    padding: 6px 2px;
+  }
+}
