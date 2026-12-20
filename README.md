@@ -1,4 +1,4 @@
-# SAMEE Quiz (v3.8)
+# SAMEE Quiz (v3.9)
 
 Ứng dụng web (hỗ trợ cài đặt PWA & làm bài offline) kiểm tra kiến thức sau mỗi buổi học, phân loại theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, tích hợp **Hệ thống quản lý & chia sẻ file đề trực tiếp qua Zalo / Messenger** và trang **Kết quả** xuất báo cáo PDF khổ A4.
 
@@ -22,7 +22,7 @@
 
 ### Giáo viên tổng kết tuần / tháng
 1. Vào mục **Kết quả** → bấm **Nhập dữ liệu HS** (chọn 1 hoặc nhiều file học sinh gửi cùng lúc, hệ thống tự lọc trùng).
-2. Lọc theo **Khối**, **Môn học**, **Mã HS**, **Bài kiểm tra**, **Tuần / Tháng**; bấm vào từng dòng để xem chi tiết từng câu làm (hỗ trợ cả đề tự tạo).
+2. Lọc theo **Khối**, **Môn học**, **Mã HS**, **Bài kiểm tra** và **kỳ báo cáo** (Tuần này / Tuần trước theo lịch T2–CN, Tháng này / Tháng trước, 7 hoặc 30 ngày gần nhất, hoặc chọn khoảng ngày bất kỳ); bấm vào từng dòng để xem chi tiết từng câu làm (hỗ trợ cả đề tự tạo).
 3. Gõ **Nhận xét của giáo viên** → bấm **Xuất PDF** gửi phụ huynh.
 
 ---
@@ -42,6 +42,8 @@ samee-quiz/
 │   ├── config.js                # Cấu hình Khối, Môn, thông tin liên hệ
 │   ├── layout.js                # Header, Footer, Modal chọn vai trò & hướng dẫn
 │   ├── pwa.js                   # Đăng ký Service Worker & cài ứng dụng
+│   ├── util.js                  # Escape HTML an toàn, chuẩn hóa Mã HS (HS01 = hs01 = "HS 01")
+│   ├── analytics.js             # Tính kỳ báo cáo theo lịch, tỷ lệ đúng theo chuyên đề
 │   ├── api.js                   # Quản lý kho đề cục bộ, chia sẻ file (Web Share API) & kết quả
 │   ├── quiz.js                  # Kho đề 3 tầng (gộp đề sẵn + đề nhập từ GV) & chấm điểm KaTeX
 │   ├── dashboard.js             # Thống kê tuần/tháng, biểu đồ Chart.js & xuất PDF
@@ -60,3 +62,14 @@ samee-quiz/
   ```
   Truy cập `http://localhost:8000/`.
 - **Deploy GitHub Pages / Cloudflare Pages:** Đẩy toàn bộ nội dung **bên trong** thư mục `samee-quiz/` lên thư mục gốc của repo (chỉ cần deploy web 1 lần, từ đó về sau giáo viên tạo và chia sẻ đề hoàn toàn qua giao diện web).
+
+
+---
+
+## 4. Ghi chú bản v3.9
+- **Sửa lỗi hiển thị công thức:** ký tự `<` `>` trong đề (vd. `$a<b$`) không còn làm mất nội dung ở phía học sinh và dashboard; tên/mã học sinh trong file nhập cũng được xử lý an toàn.
+- **Soạn đề:** báo lỗi khi câu nào chưa chọn đáp án đúng (không còn mặc định A); báo khi đáp án trống; dòng kiểu `2) ...` nằm trong đề bài không còn bị nhận nhầm là câu mới.
+- **Mã học sinh** tự chuẩn hóa (bỏ khoảng trắng, chữ hoa).
+- **An toàn dữ liệu:** xin trình duyệt lưu dữ liệu bền; nhắc học sinh gửi kết quả khi có ≥ 3 bài chưa gửi hoặc đã quá 7 ngày chưa gửi.
+- **Dashboard:** kỳ báo cáo theo tuần/tháng lịch (so sánh với kỳ liền trước), xu hướng điểm từng học sinh (kèm trung bình các bạn), tỷ lệ đúng theo chuyên đề, bảng tổng hợp theo học sinh.
+- Lưu ý: thống kê theo chuyên đề cần đối chiếu bài làm với đề; nếu đề đã bị sửa số câu hoặc bị xóa thì bài làm đó được bỏ qua ở biểu đồ chuyên đề (dashboard có ghi chú số bài bị bỏ qua).

@@ -1,9 +1,11 @@
 import { CONFIG } from './config.js';
+import { normalizeStudentId } from './util.js';
 
 const LOCAL_KEY = 'samee_quiz_submissions_v1';
 const PROFILE_KEY = 'samee_quiz_student_profile_v1';
 const ROLE_KEY = 'samee_quiz_role_v1';
 const CUSTOM_TESTS_KEY = 'samee_quiz_custom_tests_v1';
+const EXPORT_KEY = 'samee_quiz_last_export_v1';
 
 // ===== VAI TRÒ (HỌC SINH / GIÁO VIÊN) =====
 export function getUserRole() {
@@ -27,7 +29,10 @@ export function getSavedProfile() {
 }
 
 export function saveProfile(studentId, studentName) {
-  localStorage.setItem(PROFILE_KEY, JSON.stringify({ studentId, studentName }));
+  localStorage.setItem(
+    PROFILE_KEY,
+    JSON.stringify({ studentId: normalizeStudentId(studentId), studentName })
+  );
 }
 
 // ===== TIỆN ÍCH CHIA SẺ & TẢI FILE JSON (ZALO / MESSENGER / IPHONE) =====
@@ -215,7 +220,15 @@ export async function shareAllCustomTests() {
 
 // ===== KẾT QUẢ BÀI LÀM =====
 export function getLocalResults() {
-  return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+  } catch {
+    list = [];
+  }
+  if (!Array.isArray(list)) return [];
+  // Chuẩn hóa mã HS (HS01 / hs01 / "HS 01" là cùng một em)
+  return list.map((r) => ({ ...r, studentId: normalizeStudentId(r.studentId) }));
 }
 
 function saveLocal(list) {
@@ -226,7 +239,8 @@ export function getRowKey(r) {
   return `${r.timestamp}_${r.studentId}_${r.testId}`;
 }
 
-export async function submitResult(payload) {
+export async function submitResult(rawPayload) {
+  const payload = { ...rawPayload, studentId: normalizeStudentId(rawPayload.studentId) };
   if (CONFIG.STORAGE_MODE === 'local') {
     const current = getLocalResults();
     current.push({
@@ -257,7 +271,52 @@ export async function fetchAllResults() {
   return json.ok ? json.data : [];
 }
 
+// ===== THEO DÕI LẦN XUẤT/GỬI FILE GẦN NHẤT (để nhắc học sinh gửi kết quả & sao lưu) =====
+function readExportMap() {
+  try {
+    const m = JSON.parse(localStorage.getItem(EXPORT_KEY) || '{}');
+    return m && typeof m === 'object' ? m : {};
+  } catch {
+    return {};
+  }
+}
+
+function markExported(studentId) {
+  const map = readExportMap();
+  map[studentId ? normalizeStudentId(studentId) : '*'] = new Date().toISOString();
+  try {
+    localStorage.setItem(EXPORT_KEY, JSON.stringify(map));
+  } catch {
+    // Bỏ qua lỗi dung lượng
+  }
+}
+
+export function getExportStatus(studentId = '') {
+  const sid = normalizeStudentId(studentId);
+  const mine = getLocalResults().filter((r) => !sid || r.studentId === sid);
+  const map = readExportMap();
+  const stamps = [map['*'], sid ? map[sid] : null].filter(Boolean).map((x) => new Date(x).getTime());
+  const lastExportAt = stamps.length ? Math.max(...stamps) : null;
+  const pending = mine.filter((r) => lastExportAt === null || new Date(r.timestamp).getTime() > lastExportAt).length;
+  const daysSince = lastExportAt === null ? null : Math.floor((Date.now() - lastExportAt) / 86400000);
+  return { total: mine.length, pending, lastExportAt, daysSince };
+}
+
+// Xin trình duyệt giữ dữ liệu bền (hạn chế bị xóa khi đầy bộ nhớ / dọn dẹp). Không đảm bảo 100%.
+export async function requestPersistentStorage() {
+  try {
+    if (navigator.storage && typeof navigator.storage.persist === 'function') {
+      if (await navigator.storage.persisted()) return true;
+      return await navigator.storage.persist();
+    }
+  } catch {
+    // Trình duyệt không hỗ trợ
+  }
+  return false;
+}
+
 function buildExportBundle(studentId = '', isBackup = false) {
+  studentId = normalizeStudentId(studentId);
   const all = getLocalResults();
   const data = studentId ? all.filter((r) => r.studentId === studentId) : all;
   if (!data.length) return null;
@@ -275,7 +334,9 @@ export function downloadLocalResults(studentId = '', isBackup = false) {
     alert('Chưa có dữ liệu bài làm nào được lưu trên thiết bị này.');
     return false;
   }
-  return downloadJsonFile(bundle.filename, bundle.data);
+  const ok = downloadJsonFile(bundle.filename, bundle.data);
+  if (ok) markExported(isBackup ? '' : studentId);
+  return ok;
 }
 
 export async function shareLocalResults(studentId = '', isBackup = false) {
@@ -284,7 +345,9 @@ export async function shareLocalResults(studentId = '', isBackup = false) {
     alert('Chưa có dữ liệu bài làm nào được lưu trên thiết bị này.');
     return { ok: false, reason: 'empty' };
   }
-  return shareJsonFile(bundle.filename, bundle.data);
+  const res = await shareJsonFile(bundle.filename, bundle.data);
+  if (res && res.ok) markExported(isBackup ? '' : studentId);
+  return res;
 }
 
 export function mergeImportedResults(incomingList) {
@@ -292,8 +355,10 @@ export function mergeImportedResults(incomingList) {
   const seen = new Set(current.map(getRowKey));
 
   let added = 0;
-  incomingList.forEach((item) => {
-    if (!item || !item.timestamp || !item.studentId || !item.testId) return;
+  incomingList.forEach((raw) => {
+    if (!raw || !raw.timestamp || !raw.studentId || !raw.testId) return;
+    const item = { ...raw, studentId: normalizeStudentId(raw.studentId) };
+    if (!item.studentId) return;
     const key = getRowKey(item);
     if (!seen.has(key)) {
       seen.add(key);

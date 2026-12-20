@@ -79,6 +79,11 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+// Câu hỏi chưa được giáo viên chọn đáp án đúng (vd. dán đề thiếu dấu *) thì phải cảnh báo, không được mặc định là A
+function isAnswerSet(q) {
+  return q.answerSet !== false;
+}
+
 function formatDateVN(dateStr) {
   if (!dateStr) return '';
   const parts = String(dateStr).split('-');
@@ -130,6 +135,7 @@ function createEmptyQuestion() {
     question: '',
     options: ['', '', '', ''],
     answer: 0,
+    answerSet: false,
     explanation: ''
   };
 }
@@ -287,9 +293,12 @@ function parseQuickPaste(rawText) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    const qMatch =
-      line.match(/^(?:Câu|Bài)\s*\d+\s*(?:\[([^\]]+)\])?\s*[:.)\-]?\s*(.*)$/i) ||
-      line.match(/^\d+\s*[.)]\s+(?:\[([^\]]+)\])?\s*(.*)$/);
+    // Dòng kiểu "2) ..." chỉ được coi là câu mới khi câu trước đã có đáp án (tránh nhận nhầm số thứ tự nằm trong đề bài)
+    const headMatch = line.match(/^(?:Câu|Bài)\s*\d+\s*(?:\[([^\]]+)\])?\s*[:.)\-]?\s*(.*)$/i);
+    const numMatch = line.match(/^\d+\s*[.)]\s+(?:\[([^\]]+)\])?\s*(.*)$/);
+    const numStartsQuestion =
+      numMatch && (!current || current.options.some(Boolean) || section === 'explanation');
+    const qMatch = headMatch || (numStartsQuestion ? numMatch : null);
 
     if (qMatch) {
       flush();
@@ -299,6 +308,7 @@ function parseQuickPaste(rawText) {
         question: qMatch[2] || '',
         options: [],
         answer: 0,
+        answerSet: false,
         explanation: ''
       };
       section = 'question';
@@ -313,6 +323,7 @@ function parseQuickPaste(rawText) {
         question: line,
         options: [],
         answer: 0,
+        answerSet: false,
         explanation: ''
       };
       section = 'question';
@@ -328,7 +339,10 @@ function parseQuickPaste(rawText) {
     const ansMatch = line.match(/^(?:Đáp án|ĐA|Answer)\s*:\s*([A-F])\b/i);
     if (ansMatch) {
       const idx = LABELS.indexOf(ansMatch[1].toUpperCase());
-      if (idx !== -1) current.answer = idx;
+      if (idx !== -1) {
+        current.answer = idx;
+        current.answerSet = true;
+      }
       continue;
     }
 
@@ -351,7 +365,10 @@ function parseQuickPaste(rawText) {
       if (letterIdx !== -1) {
         while (current.options.length <= letterIdx) current.options.push('');
         current.options[letterIdx] = optText;
-        if (isCorrect) current.answer = letterIdx;
+        if (isCorrect) {
+          current.answer = letterIdx;
+          current.answerSet = true;
+        }
         lastOptIdx = letterIdx;
         section = 'option';
         continue;
@@ -378,7 +395,7 @@ function updateQuestionPreview(cardEl, q, idx) {
 
   const optsHtml = q.options
     .map((opt, oi) => {
-      const isAns = oi === Number(q.answer);
+      const isAns = isAnswerSet(q) && oi === Number(q.answer);
       return `
         <div class="preview-opt ${isAns ? 'is-answer' : ''}">
           <strong>${LABELS[oi]}.</strong>
@@ -419,7 +436,7 @@ function renderQuestionsList() {
           (opt, oi) => `
           <div class="editor-opt-row">
             <label class="editor-ans-radio" title="Đánh dấu đáp án đúng">
-              <input type="radio" name="ans_${idx}" value="${oi}" ${Number(q.answer) === oi ? 'checked' : ''} />
+              <input type="radio" name="ans_${idx}" value="${oi}" ${isAnswerSet(q) && Number(q.answer) === oi ? 'checked' : ''} />
               <span>${LABELS[oi]}</span>
             </label>
             <input type="text" class="opt-input" data-oi="${oi}" value="${escapeHtml(opt)}" placeholder="Nội dung đáp án ${LABELS[oi]} (hỗ trợ $LaTeX$)" />
@@ -433,6 +450,7 @@ function renderQuestionsList() {
             <div class="row">
               <strong>Câu ${idx + 1}</strong>
               <input type="text" class="tag-input" value="${escapeHtml(q.tag)}" placeholder="Chuyên đề (vd: Đạo hàm, Ester...)" style="width: 220px; padding: 6px 10px; font-size: 13px;" />
+              ${isAnswerSet(q) ? '' : '<span class="badge warn-badge">Chưa chọn đáp án đúng</span>'}
             </div>
             <div class="row">
               <button type="button" class="secondary btn-sm move-up-btn" ${idx === 0 ? 'disabled' : ''} title="Đưa lên">↑</button>
@@ -497,6 +515,9 @@ function renderQuestionsList() {
     cardEl.querySelectorAll(`input[name="ans_${idx}"]`).forEach((rad) => {
       rad.addEventListener('change', (e) => {
         q.answer = Number(e.target.value);
+        q.answerSet = true;
+        const warn = cardEl.querySelector('.warn-badge');
+        if (warn) warn.remove();
         updateQuestionPreview(cardEl, q, idx);
         saveDraft();
       });
@@ -557,9 +578,35 @@ function validateBeforeSave() {
   const emptyQ = state.questions.findIndex((q) => !q.question.trim());
   if (emptyQ >= 0) {
     alert(`Câu ${emptyQ + 1} đang bị trống nội dung câu hỏi.`);
+    focusQuestionCard(emptyQ);
     return false;
   }
+
+  for (let i = 0; i < state.questions.length; i += 1) {
+    const q = state.questions[i];
+    const filled = q.options.filter((o) => o.trim()).length;
+    if (filled < 2) {
+      alert(`Câu ${i + 1} cần ít nhất 2 đáp án có nội dung.`);
+      focusQuestionCard(i);
+      return false;
+    }
+    if (!isAnswerSet(q)) {
+      alert(`Câu ${i + 1} chưa chọn đáp án đúng. Hãy bấm nút tròn trước đáp án đúng (hoặc thêm dấu * trước đáp án khi dán đề).`);
+      focusQuestionCard(i);
+      return false;
+    }
+    if (!String(q.options[Number(q.answer)] || '').trim()) {
+      alert(`Câu ${i + 1}: đáp án đúng đang trỏ vào một ô trống. Kiểm tra lại nội dung các đáp án.`);
+      focusQuestionCard(i);
+      return false;
+    }
+  }
   return true;
+}
+
+function focusQuestionCard(idx) {
+  const card = questionsListEl.querySelector(`.editor-q-card[data-qidx="${idx}"]`);
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function saveCurrentTest(alsoShare = false) {
@@ -601,6 +648,7 @@ function loadTestIntoEditor(data, isExisting = false) {
             question: q.question || '',
             options: opts,
             answer: Number(q.answer) || 0,
+            answerSet: true,
             explanation: q.explanation || ''
           };
         })

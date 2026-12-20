@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.8" />
+  <link rel="stylesheet" href="./css/style.css?v=3.9" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -76,9 +76,25 @@
             <label for="filter-period">Khoảng thời gian</label>
             <select id="filter-period">
               <option value="all">Tất cả thời gian</option>
-              <option value="week">7 ngày gần nhất (Tuần)</option>
-              <option value="month">30 ngày gần nhất (Tháng)</option>
+              <option value="thisweek">Tuần này (T2 – CN)</option>
+              <option value="lastweek">Tuần trước</option>
+              <option value="thismonth">Tháng này</option>
+              <option value="lastmonth">Tháng trước</option>
+              <option value="last7">7 ngày gần nhất</option>
+              <option value="last30">30 ngày gần nhất</option>
+              <option value="custom">Chọn khoảng ngày…</option>
             </select>
+          </div>
+        </div>
+
+        <div id="custom-range" class="custom-range hidden">
+          <div>
+            <label for="filter-from">Từ ngày</label>
+            <input type="date" id="filter-from" />
+          </div>
+          <div>
+            <label for="filter-to">Đến ngày</label>
+            <input type="date" id="filter-to" />
           </div>
         </div>
       </div>
@@ -115,16 +131,41 @@
 
         <div class="charts-grid">
           <div class="chart-box">
-            <h4>Xu hướng điểm số (thang 10)</h4>
+            <h4 id="trend-title">Xu hướng điểm số (thang 10)</h4>
             <div class="chart-wrap">
               <canvas id="score-chart"></canvas>
             </div>
+            <div class="chart-note" id="trend-note"></div>
           </div>
           <div class="chart-box">
-            <h4>Chuyên đề hay sai nhất</h4>
+            <h4>Tỷ lệ làm đúng theo chuyên đề <span class="muted" style="font-weight:500;">(thấp → cao)</span></h4>
             <div class="chart-wrap">
               <canvas id="tag-chart"></canvas>
             </div>
+            <div class="chart-note" id="tag-note"></div>
+          </div>
+        </div>
+
+        <!-- Tổng hợp theo học sinh (chỉ hiện khi đang xem Tất cả học sinh) -->
+        <div id="student-summary" class="student-summary hidden">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+            <strong style="font-size: 15px;">Tổng hợp theo học sinh</strong>
+            <span class="muted no-print" style="font-size: 12.5px;">Sắp xếp điểm TB thấp → cao · bấm vào một em để xem riêng</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Học sinh</th>
+                  <th>Số bài</th>
+                  <th>Điểm TB</th>
+                  <th>So với kỳ trước</th>
+                  <th>Chuyên đề yếu nhất</th>
+                  <th>Làm gần nhất</th>
+                </tr>
+              </thead>
+              <tbody id="summary-body"></tbody>
+            </table>
           </div>
         </div>
 
@@ -180,6 +221,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dashboard.js?v=3.8"></script>
+  <script type="module" src="./js/dashboard.js?v=3.9"></script>
 </body>
 </html>

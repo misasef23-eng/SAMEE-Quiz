@@ -6,8 +6,12 @@ import {
   getSavedProfile,
   saveProfile,
   getCustomTests,
-  importCustomTestsFromJson
+  importCustomTestsFromJson,
+  getExportStatus,
+  requestPersistentStorage,
+  getUserRole
 } from './api.js';
+import { escapeHtml, normalizeStudentId } from './util.js';
 import { CONFIG } from './config.js';
 import { initLayout } from './layout.js';
 
@@ -22,6 +26,7 @@ const importQuizBtn = document.getElementById('import-quiz-btn');
 const importQuizInput = document.getElementById('import-quiz-input');
 const catalogContainer = document.getElementById('catalog-container');
 const localCountText = document.getElementById('local-count-text');
+const exportReminderEl = document.getElementById('export-reminder');
 
 const setupWrapper = document.getElementById('setup-wrapper');
 const quizSection = document.getElementById('quiz-section');
@@ -37,6 +42,10 @@ let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Toán';
 let searchQuery = '';
 let currentTest = null;
 let timerInterval = null;
+
+function getStudentId() {
+  return normalizeStudentId(studentIdInput.value);
+}
 
 function renderMath(el) {
   if (window.renderMathInElement) {
@@ -57,7 +66,7 @@ function getSubjectClass(subject) {
 }
 
 function updateLocalCounter() {
-  const sid = studentIdInput.value.trim();
+  const sid = getStudentId();
   const all = getLocalResults();
   const mine = sid ? all.filter((r) => r.studentId === sid) : all;
   if (!all.length) {
@@ -67,6 +76,26 @@ function updateLocalCounter() {
   } else {
     localCountText.textContent = `Đã lưu ${all.length} bài làm trên thiết bị này.`;
   }
+  updateExportReminder();
+}
+
+// Nhắc học sinh gửi kết quả cho giáo viên (đồng thời là bản sao lưu phòng khi dữ liệu trên máy bị xóa)
+function updateExportReminder() {
+  if (!exportReminderEl) return;
+  const sid = getStudentId();
+  if (!sid || getUserRole() === 'teacher') {
+    exportReminderEl.classList.add('hidden');
+    return;
+  }
+  const st = getExportStatus(sid);
+  const shouldRemind = st.pending >= 3 || (st.pending >= 1 && (st.daysSince === null || st.daysSince >= 7));
+  if (!shouldRemind) {
+    exportReminderEl.classList.add('hidden');
+    return;
+  }
+  exportReminderEl.textContent =
+    `Bạn có ${st.pending} bài chưa gửi cho giáo viên. Bấm "Chia sẻ kết quả" để gửi — cũng là bản sao lưu phòng khi dữ liệu trên máy bị xóa.`;
+  exportReminderEl.classList.remove('hidden');
 }
 
 function getLatestAttemptMap(studentId) {
@@ -136,7 +165,7 @@ function renderSubjectPills() {
 }
 
 function renderCatalog() {
-  const sid = studentIdInput.value.trim();
+  const sid = getStudentId();
   const attemptMap = getLatestAttemptMap(sid);
   const q = searchQuery.trim().toLowerCase();
 
@@ -182,10 +211,10 @@ function renderCatalog() {
       // Chỉ hiện nhãn môn/khối khi bộ lọc đang ở trạng thái "Tất cả" để tránh lặp thừa
       let chapterTagHtml = '';
       if (selectedSubject === 'all') {
-        const label = selectedGrade === 'all' ? `${g.subject} ${g.grade}` : g.subject;
+        const label = selectedGrade === 'all' ? `${escapeHtml(g.subject)} ${escapeHtml(g.grade)}` : escapeHtml(g.subject);
         chapterTagHtml = `<span class="subj-tag ${getSubjectClass(g.subject)}">${label}</span>`;
       } else if (selectedGrade === 'all') {
-        chapterTagHtml = `<span class="subj-tag subj-grade">Lớp ${g.grade}</span>`;
+        chapterTagHtml = `<span class="subj-tag subj-grade">Lớp ${escapeHtml(g.grade)}</span>`;
       }
 
       const rowsHtml = g.items
@@ -210,12 +239,12 @@ function renderCatalog() {
           return `
             <div class="test-row">
               <div class="test-row-info">
-                <div class="test-row-title">${t.title}</div>
-                <div class="test-row-meta">${metaParts.join(' · ')}</div>
+                <div class="test-row-title">${escapeHtml(t.title)}</div>
+                <div class="test-row-meta">${escapeHtml(metaParts.join(' · '))}</div>
               </div>
               <div class="test-row-actions">
                 ${statusHtml}
-                <button type="button" class="${btnClass}" data-testid="${t.testId}">${btnText}</button>
+                <button type="button" class="${btnClass}" data-testid="${escapeHtml(t.testId)}">${btnText}</button>
               </div>
             </div>`;
         })
@@ -227,7 +256,7 @@ function renderCatalog() {
             <div class="chapter-title-wrap">
               <span class="chapter-chevron">▶</span>
               ${chapterTagHtml}
-              <span>${g.chapter}</span>
+              <span>${escapeHtml(g.chapter)}</span>
             </div>
             <span class="muted" style="font-size:12.5px; font-weight:500;">${g.items.length} đề</span>
           </summary>
@@ -252,13 +281,13 @@ function renderQuestionInput(q) {
       .map(
         (opt, i) => `
       <label class="option">
-        <input type="radio" name="q_${q.id}" value="${i}" />
-        <span><strong>${labels[i]}.</strong> ${opt}</span>
+        <input type="radio" name="q_${escapeHtml(q.id)}" value="${i}" />
+        <span class="rich-text"><strong>${labels[i]}.</strong> ${escapeHtml(opt)}</span>
       </label>`
       )
       .join('');
   }
-  return `<p class="muted">Loại câu hỏi "${q.type}" sẽ được hỗ trợ ở bản cập nhật sau.</p>`;
+  return `<p class="muted">Loại câu hỏi "${escapeHtml(q.type)}" sẽ được hỗ trợ ở bản cập nhật sau.</p>`;
 }
 
 function gradeQuestion(q, formData) {
@@ -306,7 +335,7 @@ function startTimer(minutes) {
 }
 
 async function startQuiz(testMeta) {
-  const studentId = studentIdInput.value.trim();
+  const studentId = getStudentId();
   const studentName = studentNameInput.value.trim();
   if (!studentId) {
     studentIdInput.classList.add('input-alert');
@@ -341,12 +370,12 @@ async function startQuiz(testMeta) {
   quizForm.innerHTML = currentTest.questions
     .map(
       (q, idx) => `
-    <div class="card question-card" data-qid="${q.id}">
+    <div class="card question-card" data-qid="${escapeHtml(q.id)}">
       <div>
         <strong>Câu ${idx + 1}:</strong>
-        ${q.tag ? `<span class="badge">${q.tag}</span>` : ''}
+        ${q.tag ? `<span class="badge">${escapeHtml(q.tag)}</span>` : ''}
       </div>
-      <div style="margin: 10px 0 4px;">${q.question}</div>
+      <div class="rich-text" style="margin: 10px 0 4px;">${escapeHtml(q.question)}</div>
       ${renderQuestionInput(q)}
     </div>`
     )
@@ -369,7 +398,7 @@ async function handleSubmit() {
   submitBtn.disabled = true;
   document.getElementById('submit-status').textContent = 'Đang lưu kết quả...';
 
-  const studentId = studentIdInput.value.trim();
+  const studentId = getStudentId();
   const studentName = studentNameInput.value.trim();
   const formData = new FormData(quizForm);
 
@@ -388,8 +417,8 @@ async function handleSubmit() {
     }
     detailsHtml.push(`
       <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="box-shadow:none; padding:16px;">
-        <strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> ${q.question}
-        ${q.explanation ? `<div class="muted" style="margin-top:6px;"><em>Giải thích:</em> ${q.explanation}</div>` : ''}
+        <strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> <span class="rich-text">${escapeHtml(q.question)}</span>
+        ${q.explanation ? `<div class="muted rich-text" style="margin-top:6px;"><em>Giải thích:</em> ${escapeHtml(q.explanation)}</div>` : ''}
       </div>`);
   });
 
@@ -414,14 +443,15 @@ async function handleSubmit() {
 
   try {
     await submitResult(payload);
+    requestPersistentStorage();
     quizSection.classList.add('hidden');
     resultSection.classList.remove('hidden');
     resultSection.innerHTML = `
       <div class="result-hero">
         <div>
-          <div style="font-size:12.5px; color:#fce4e4; font-weight:600;">${currentTest.subject} ${currentTest.grade} • HOÀN THÀNH</div>
-          <h2 style="margin:4px 0 4px; font-size:20px;">${currentTest.title}</h2>
-          <div style="font-size:13.5px; color:rgba(255,255,255,0.85);">Đã lưu kết quả cho Mã HS <strong>${studentId}</strong></div>
+          <div style="font-size:12.5px; color:#fce4e4; font-weight:600;">${escapeHtml(currentTest.subject)} ${escapeHtml(currentTest.grade)} • HOÀN THÀNH</div>
+          <h2 style="margin:4px 0 4px; font-size:20px;">${escapeHtml(currentTest.title)}</h2>
+          <div style="font-size:13.5px; color:rgba(255,255,255,0.85);">Đã lưu kết quả cho Mã HS <strong>${escapeHtml(studentId)}</strong></div>
         </div>
         <div style="text-align:right;">
           <div class="result-score-big">${scale10} <span style="font-size:16px; font-weight:500; color:rgba(255,255,255,0.85);">/ 10</span></div>
@@ -431,17 +461,20 @@ async function handleSubmit() {
 
       ${detailsHtml.join('')}
 
-      <div class="row" style="margin-top: 16px;">
+      ${getUserRole() === 'teacher' ? '' : `<div class="export-reminder" style="margin-top:16px;">Nhớ bấm <strong>"Chia sẻ kết quả"</strong> để gửi bài làm cho giáo viên${getExportStatus(studentId).pending > 1 ? ` (đang có ${getExportStatus(studentId).pending} bài chưa gửi)` : ''}.</div>`}
+      <div class="row" style="margin-top: 12px;">
         <button id="result-share-btn" type="button">Chia sẻ kết quả</button>
         <button id="result-export-btn" type="button" class="outline-primary">Tải file (.json)</button>
         <button id="back-catalog-btn" type="button" class="secondary">Quay lại kho đề</button>
       </div>
     `;
-    document.getElementById('result-share-btn').addEventListener('click', () => {
-      shareLocalResults(studentId);
+    document.getElementById('result-share-btn').addEventListener('click', async () => {
+      await shareLocalResults(studentId);
+      updateLocalCounter();
     });
     document.getElementById('result-export-btn').addEventListener('click', () => {
       downloadLocalResults(studentId);
+      updateLocalCounter();
     });
     document.getElementById('back-catalog-btn').addEventListener('click', () => {
       resultSection.classList.add('hidden');
@@ -468,25 +501,37 @@ cancelBtn.addEventListener('click', () => {
   setupWrapper.classList.remove('hidden');
 });
 
-document.getElementById('share-btn').addEventListener('click', () => {
-  const sid = studentIdInput.value.trim();
-  shareLocalResults(sid);
+document.getElementById('share-btn').addEventListener('click', async () => {
+  const sid = getStudentId();
+  await shareLocalResults(sid);
+  updateLocalCounter();
 });
 
 document.getElementById('export-btn').addEventListener('click', () => {
-  const sid = studentIdInput.value.trim();
+  const sid = getStudentId();
   downloadLocalResults(sid);
+  updateLocalCounter();
 });
 
 studentIdInput.addEventListener('input', () => {
   studentIdInput.classList.remove('input-alert');
-  saveProfile(studentIdInput.value.trim(), studentNameInput.value.trim());
+  saveProfile(getStudentId(), studentNameInput.value.trim());
   updateLocalCounter();
   renderCatalog();
 });
 
+studentIdInput.addEventListener('blur', () => {
+  const normalized = getStudentId();
+  if (studentIdInput.value !== normalized) {
+    studentIdInput.value = normalized;
+    saveProfile(normalized, studentNameInput.value.trim());
+    updateLocalCounter();
+    renderCatalog();
+  }
+});
+
 studentNameInput.addEventListener('input', () => {
-  saveProfile(studentIdInput.value.trim(), studentNameInput.value.trim());
+  saveProfile(getStudentId(), studentNameInput.value.trim());
 });
 
 searchInput.addEventListener('input', () => {
@@ -561,7 +606,8 @@ if (importQuizBtn && importQuizInput) {
 
 async function init() {
   const saved = getSavedProfile();
-  if (saved.studentId) studentIdInput.value = saved.studentId;
+  if (saved.studentId) studentIdInput.value = normalizeStudentId(saved.studentId);
+  requestPersistentStorage();
   if (saved.studentName) studentNameInput.value = saved.studentName;
   updateLocalCounter();
 

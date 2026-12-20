@@ -10,6 +10,18 @@ import {
   getCustomTests
 } from './api.js';
 import { initLayout } from './layout.js';
+import { escapeHtml } from './util.js';
+import {
+  resolvePeriod,
+  inRange,
+  dayKey,
+  dayKeyToDM,
+  parseAnswers,
+  scoreTags,
+  addTagStat,
+  avg,
+  UNTAGGED
+} from './analytics.js';
 
 initLayout('dashboard');
 
@@ -18,6 +30,9 @@ const filterSubject = document.getElementById('filter-subject');
 const filterStudent = document.getElementById('filter-student');
 const filterTest = document.getElementById('filter-test');
 const filterPeriod = document.getElementById('filter-period');
+const filterFrom = document.getElementById('filter-from');
+const filterTo = document.getElementById('filter-to');
+const customRangeEl = document.getElementById('custom-range');
 const printBtn = document.getElementById('print-btn');
 const importBtn = document.getElementById('import-btn');
 const importInput = document.getElementById('import-input');
@@ -27,6 +42,11 @@ const shareBtn = document.getElementById('share-btn');
 const studentDownloadBtn = document.getElementById('student-download-btn');
 const dashboardTitle = document.getElementById('dashboard-title');
 const dashboardSubtitle = document.getElementById('dashboard-subtitle');
+const trendTitle = document.getElementById('trend-title');
+const trendNote = document.getElementById('trend-note');
+const tagNote = document.getElementById('tag-note');
+const summaryWrap = document.getElementById('student-summary');
+const summaryBody = document.getElementById('summary-body');
 
 function isTeacher() {
   return getUserRole() === 'teacher';
@@ -64,6 +84,10 @@ let testMetaMap = {};
 let testCache = {};
 let scoreChart = null;
 let tagChart = null;
+let renderSeq = 0;
+
+const PALETTE = ['#a23c3e', '#2f6fa3', '#2e8b57', '#c98a1b', '#7a4fa3', '#1f9aa0', '#d2691e', '#5f6b7a'];
+const MAX_STUDENT_LINES = 8;
 
 function toScale10(r) {
   const total = Number(r.total);
@@ -84,6 +108,12 @@ function getSubjectClass(subject) {
   return '';
 }
 
+function accColor(pct) {
+  if (pct < 50) return '#c0392b';
+  if (pct < 70) return '#d98e04';
+  return '#2e8b57';
+}
+
 function enrichRow(r) {
   const meta = testMetaMap[r.testId] || {};
   return {
@@ -100,13 +130,15 @@ function renderMath(el) {
       delimiters: [
         { left: '$$', right: '$$', display: true },
         { left: '$', right: '$', display: false }
-      ]
+      ],
+      throwOnError: false
     });
   }
 }
 
 async function loadTestIndex() {
   testMetaMap = {};
+  testCache = {};
   try {
     const res = await fetch(`./tests/index.json?t=${Date.now()}`, { cache: 'no-store' });
     if (res.ok) {
@@ -125,20 +157,20 @@ async function loadTestIndex() {
 }
 
 async function getTestData(testId) {
-  if (testCache[testId]) return testCache[testId];
-  const localMatch = getCustomTests().find((t) => t.testId === testId);
-  if (localMatch) {
-    testCache[testId] = localMatch;
-    return localMatch;
-  }
+  if (testId in testCache) return testCache[testId];
   const meta = testMetaMap[testId];
-  if (!meta || !meta.file) return null;
+  if (!meta || !meta.file) {
+    testCache[testId] = null;
+    return null;
+  }
   try {
     const res = await fetch(`${meta.file}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     testCache[testId] = data;
     return data;
   } catch {
+    testCache[testId] = null;
     return null;
   }
 }
@@ -152,7 +184,7 @@ function populateFilters() {
   allRows.forEach((r) => {
     if (r.studentId) {
       const existing = studentMap.get(r.studentId);
-      if (!existing || r.studentName) studentMap.set(r.studentId, r.studentName || '');
+      if (!existing || r.studentName) studentMap.set(r.studentId, r.studentName || existing || '');
     }
     if (r.testId) {
       testMap.set(r.testId, r.testTitle || r.testId);
@@ -181,86 +213,192 @@ function populateFilters() {
   filterTest.value = testMap.has(prevTid) ? prevTid : '';
 }
 
-function getPreviousPeriodAvg(grade, subject, sid, tid, period, now) {
-  if (period !== 'week' && period !== 'month') return null;
-  const days = period === 'week' ? 7 : 30;
-  const ms = days * 86400000;
-  const prevRows = allRows.filter((r) => {
-    if (grade && r.grade !== grade) return false;
-    if (subject && r.subject !== subject) return false;
-    if (sid && r.studentId !== sid) return false;
-    if (tid && r.testId !== tid) return false;
-    const diff = now - new Date(r.timestamp).getTime();
-    return diff > ms && diff <= 2 * ms;
-  });
-  if (!prevRows.length) return null;
-  return prevRows.reduce((s, r) => s + toScale10(r), 0) / prevRows.length;
+function currentFilters() {
+  return {
+    grade: filterGrade.value,
+    subject: filterSubject.value,
+    sid: filterStudent.value,
+    tid: filterTest.value
+  };
 }
 
-function renderCharts(filtered) {
-  const chrono = [...filtered].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-  const lineLabels = chrono.map((r) => {
-    const d = new Date(r.timestamp).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-    return `${d} (${r.testId})`;
-  });
-  const lineData = chrono.map((r) => Number(toScale10(r).toFixed(2)));
+function rowPass(r, f) {
+  if (f.grade && r.grade !== f.grade) return false;
+  if (f.subject && r.subject !== f.subject) return false;
+  if (f.sid && r.studentId !== f.sid) return false;
+  if (f.tid && r.testId !== f.tid) return false;
+  return true;
+}
 
+function showChartUnavailable(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !canvas.parentElement) return;
+  canvas.parentElement.innerHTML =
+    '<div class="muted" style="padding:24px 8px; text-align:center;">Chưa tải được thư viện biểu đồ (cần mạng ở lần mở đầu tiên).</div>';
+}
+
+// ===== Biểu đồ xu hướng: 1 học sinh (kèm trung bình các bạn) hoặc nhiều đường cho cả nhóm =====
+function renderTrend(filtered, f, range) {
+  if (typeof Chart === 'undefined') {
+    showChartUnavailable('score-chart');
+    return;
+  }
+
+  let labelKeys = [];
+  const datasets = [];
+  const infoByDataset = []; // dataset -> dayKey -> danh sách tên bài
+  let note = '';
+
+  const groupByDay = (rows) => {
+    const m = new Map();
+    rows.forEach((r) => {
+      const k = dayKey(r.timestamp);
+      const cur = m.get(k) || { sum: 0, n: 0, titles: [] };
+      cur.sum += toScale10(r);
+      cur.n += 1;
+      if (r.testTitle && !cur.titles.includes(r.testTitle)) cur.titles.push(r.testTitle);
+      m.set(k, cur);
+    });
+    return m;
+  };
+
+  if (f.sid) {
+    const mine = groupByDay(filtered);
+    labelKeys = [...mine.keys()].sort();
+    const label = filterStudent.options[filterStudent.selectedIndex]?.text || f.sid;
+    trendTitle.textContent = `Xu hướng điểm số — ${label}`;
+
+    datasets.push({
+      label: 'Học sinh này',
+      data: labelKeys.map((k) => Number((mine.get(k).sum / mine.get(k).n).toFixed(2))),
+      borderColor: '#a23c3e',
+      backgroundColor: 'rgba(162, 60, 62, 0.12)',
+      fill: true,
+      tension: 0.3,
+      pointRadius: 4,
+      pointBackgroundColor: '#a23c3e'
+    });
+    infoByDataset.push(Object.fromEntries(labelKeys.map((k) => [k, mine.get(k).titles])));
+
+    const others = allRows.filter(
+      (r) => rowPass(r, { ...f, sid: '' }) && inRange(r.timestamp, range) && r.studentId !== f.sid
+    );
+    if (others.length) {
+      const og = groupByDay(others);
+      datasets.push({
+        label: 'Trung bình các bạn khác',
+        data: labelKeys.map((k) => (og.has(k) ? Number((og.get(k).sum / og.get(k).n).toFixed(2)) : null)),
+        borderColor: '#8a8480',
+        borderDash: [6, 4],
+        backgroundColor: 'transparent',
+        fill: false,
+        tension: 0.3,
+        pointRadius: 3,
+        pointBackgroundColor: '#8a8480',
+        spanGaps: true
+      });
+      infoByDataset.push({});
+    }
+    note = 'Mỗi điểm là điểm trung bình trong ngày. Đường nét đứt là trung bình các bạn khác làm cùng ngày.';
+  } else {
+    trendTitle.textContent = 'Xu hướng điểm số theo từng học sinh';
+    const byStudent = new Map();
+    filtered.forEach((r) => {
+      if (!byStudent.has(r.studentId)) byStudent.set(r.studentId, []);
+      byStudent.get(r.studentId).push(r);
+    });
+    const ranked = [...byStudent.entries()].sort((a, b) => b[1].length - a[1].length);
+    const shown = ranked.slice(0, MAX_STUDENT_LINES);
+    const daySet = new Set();
+    const grouped = shown.map(([sid, rows]) => {
+      const g = groupByDay(rows);
+      g.forEach((_, k) => daySet.add(k));
+      return [sid, g];
+    });
+    labelKeys = [...daySet].sort();
+
+    grouped.forEach(([sid, g], i) => {
+      const color = PALETTE[i % PALETTE.length];
+      datasets.push({
+        label: sid,
+        data: labelKeys.map((k) => (g.has(k) ? Number((g.get(k).sum / g.get(k).n).toFixed(2)) : null)),
+        borderColor: color,
+        backgroundColor: color,
+        fill: false,
+        tension: 0.25,
+        pointRadius: 3,
+        spanGaps: true
+      });
+      infoByDataset.push(Object.fromEntries([...g.entries()].map(([k, v]) => [k, v.titles])));
+    });
+    if (ranked.length > MAX_STUDENT_LINES) {
+      note = `Đang hiển thị ${MAX_STUDENT_LINES}/${ranked.length} học sinh làm nhiều bài nhất. Chọn một Mã HS để xem riêng từng em.`;
+    }
+  }
+
+  trendNote.textContent = note;
   if (scoreChart) scoreChart.destroy();
-  const scoreCtx = document.getElementById('score-chart').getContext('2d');
-  scoreChart = new Chart(scoreCtx, {
+  const ctx = document.getElementById('score-chart').getContext('2d');
+  scoreChart = new Chart(ctx, {
     type: 'line',
-    data: {
-      labels: lineLabels,
-      datasets: [
-        {
-          label: 'Điểm (thang 10)',
-          data: lineData,
-          borderColor: '#a23c3e',
-          backgroundColor: 'rgba(162, 60, 62, 0.12)',
-          fill: true,
-          tension: 0.3,
-          pointRadius: 4,
-          pointBackgroundColor: '#a23c3e'
-        }
-      ]
-    },
+    data: { labels: labelKeys.map(dayKeyToDM), datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
-      plugins: { legend: { display: false } },
+      interaction: { mode: 'nearest', intersect: false },
+      plugins: {
+        legend: { display: datasets.length > 1, labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            label: (item) => `${item.dataset.label}: ${item.formattedValue}/10`,
+            afterBody: (items) => {
+              const it = items[0];
+              if (!it) return '';
+              const titles = (infoByDataset[it.datasetIndex] || {})[labelKeys[it.dataIndex]] || [];
+              return titles.length ? titles.map((t) => `• ${t}`) : '';
+            }
+          }
+        }
+      },
       scales: {
         y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#f2efec' } },
         x: { grid: { display: false } }
       }
     }
   });
+}
 
-  const tagCounts = {};
-  filtered.forEach((r) => {
-    if (!r.wrongTags) return;
-    String(r.wrongTags)
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .forEach((tag) => {
-        tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-      });
-  });
+// ===== Biểu đồ tỷ lệ đúng theo chuyên đề =====
+function renderTagChart(tagStats, skipped) {
+  const rows = [...tagStats.entries()]
+    .map(([tag, v]) => ({ tag, c: v.c, t: v.t, pct: Math.round((v.c / v.t) * 100) }))
+    .sort((a, b) => a.pct - b.pct || b.t - a.t)
+    .slice(0, 8);
 
-  const sortedTags = Object.entries(tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const notes = [];
+  if (rows.some((r) => r.t < 3)) notes.push('* ít hơn 3 câu nên chỉ mang tính tham khảo.');
+  if (skipped) {
+    notes.push(`${skipped} bài làm chưa đối chiếu được với đề (đề đã bị xóa hoặc sửa số câu) nên không tính vào biểu đồ này.`);
+  }
+  tagNote.textContent = notes.join(' ');
+
+  if (typeof Chart === 'undefined') {
+    showChartUnavailable('tag-chart');
+    return;
+  }
 
   if (tagChart) tagChart.destroy();
-  const tagCtx = document.getElementById('tag-chart').getContext('2d');
-  tagChart = new Chart(tagCtx, {
+  const ctx = document.getElementById('tag-chart').getContext('2d');
+  tagChart = new Chart(ctx, {
     type: 'bar',
     data: {
-      labels: sortedTags.length ? sortedTags.map((t) => t[0]) : ['Chưa có lỗi sai'],
+      labels: rows.length ? rows.map((r) => (r.t < 3 ? `${r.tag} *` : r.tag)) : ['Chưa có dữ liệu'],
       datasets: [
         {
-          label: 'Số lần sai',
-          data: sortedTags.length ? sortedTags.map((t) => t[1]) : [0],
-          backgroundColor: sortedTags.length ? '#a23c3e' : '#d6d0ca',
+          label: 'Tỷ lệ đúng',
+          data: rows.length ? rows.map((r) => r.pct) : [0],
+          backgroundColor: rows.length ? rows.map((r) => accColor(r.pct)) : '#d6d0ca',
           borderRadius: 6
         }
       ]
@@ -270,13 +408,116 @@ function renderCharts(filtered) {
       responsive: true,
       maintainAspectRatio: false,
       animation: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (item) => {
+              const r = rows[item.dataIndex];
+              return r ? `Đúng ${r.pct}% (${r.c}/${r.t} câu)` : '';
+            }
+          }
+        }
+      },
       scales: {
-        x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f2efec' } },
+        x: { min: 0, max: 100, ticks: { callback: (v) => `${v}%`, stepSize: 25 }, grid: { color: '#f2efec' } },
         y: { grid: { display: false } }
       }
     }
   });
+}
+
+function renderStudentSummary(filtered, f, range, perStudentTags) {
+  if (f.sid || !filtered.length) {
+    summaryWrap.classList.add('hidden');
+    return;
+  }
+
+  const groups = new Map();
+  filtered.forEach((r) => {
+    if (!groups.has(r.studentId)) groups.set(r.studentId, []);
+    groups.get(r.studentId).push(r);
+  });
+
+  const prevRows = range && range.prev ? allRows.filter((r) => rowPass(r, f) && inRange(r.timestamp, range.prev)) : [];
+
+  const list = [...groups.entries()].map(([sid, rows]) => {
+    const average = avg(rows.map(toScale10));
+    const prevAvg = avg(prevRows.filter((r) => r.studentId === sid).map(toScale10));
+    const name = rows.find((r) => r.studentName)?.studentName || '';
+    const lastTs = Math.max(...rows.map((r) => new Date(r.timestamp).getTime()));
+
+    let weak = null;
+    const tags = perStudentTags.get(sid);
+    if (tags && tags.size) {
+      const arr = [...tags.entries()].map(([tag, v]) => ({ tag, t: v.t, pct: Math.round((v.c / v.t) * 100) }));
+      const reliable = arr.filter((x) => x.t >= 2);
+      const pool = reliable.length ? reliable : arr;
+      weak = pool.sort((a, b) => a.pct - b.pct || b.t - a.t)[0];
+    }
+    return { sid, name, count: rows.length, average, prevAvg, weak, lastTs };
+  });
+
+  list.sort((a, b) => a.average - b.average);
+
+  summaryBody.innerHTML = list
+    .map((s) => {
+      let deltaHtml = '<span class="muted">—</span>';
+      if (s.prevAvg !== null) {
+        const diff = s.average - s.prevAvg;
+        deltaHtml = `<span class="delta ${diff >= 0 ? 'up' : 'down'}" style="margin:0;">${diff >= 0 ? '▲ +' : '▼ '}${diff.toFixed(1)}</span>`;
+      }
+      const weakHtml = s.weak
+        ? `${escapeHtml(s.weak.tag)} <span class="acc-pill" style="background:${accColor(s.weak.pct)}22; color:${accColor(s.weak.pct)};">${s.weak.pct}%</span>`
+        : '<span class="muted">—</span>';
+      return `
+      <tr class="clickable" data-sid="${escapeHtml(s.sid)}">
+        <td><strong>${escapeHtml(s.sid)}</strong>${s.name ? `<div class="muted" style="font-size:12px;">${escapeHtml(s.name)}</div>` : ''}</td>
+        <td>${s.count}</td>
+        <td><span class="score-pill ${getScoreClass(s.average)}">${s.average.toFixed(1)}</span></td>
+        <td>${deltaHtml}</td>
+        <td class="weak-cell">${weakHtml}</td>
+        <td>${new Date(s.lastTs).toLocaleDateString('vi-VN')}</td>
+      </tr>`;
+    })
+    .join('');
+
+  summaryBody.querySelectorAll('tr.clickable').forEach((tr) => {
+    tr.addEventListener('click', () => {
+      filterStudent.value = tr.dataset.sid;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+  summaryWrap.classList.remove('hidden');
+}
+
+async function renderAnalytics(filtered, f, range, seq) {
+  renderTrend(filtered, f, range);
+
+  const testIds = [...new Set(filtered.map((r) => r.testId))];
+  await Promise.all(testIds.map(getTestData));
+  if (seq !== renderSeq) return;
+
+  const tagStats = new Map();
+  const perStudentTags = new Map();
+  let skipped = 0;
+  filtered.forEach((r) => {
+    const items = scoreTags(r, testCache[r.testId]);
+    if (!items) {
+      skipped += 1;
+      return;
+    }
+    if (!perStudentTags.has(r.studentId)) perStudentTags.set(r.studentId, new Map());
+    const mine = perStudentTags.get(r.studentId);
+    items.forEach(({ tag, correct }) => {
+      addTagStat(tagStats, tag, correct);
+      addTagStat(mine, tag, correct);
+    });
+  });
+
+  renderTagChart(tagStats, skipped);
+  renderStudentSummary(filtered, f, range, perStudentTags);
 }
 
 async function openDetailModal(row) {
@@ -286,13 +527,7 @@ async function openDetailModal(row) {
   modalSubtitle.textContent =
     `Mã HS: ${row.studentId}${row.studentName ? ' (' + row.studentName + ')' : ''}${scope ? ' • ' + scope : ''} • Nộp lúc ${dateStr}`;
 
-  let parsedAnswers = {};
-  try {
-    parsedAnswers = typeof row.answersJson === 'string' ? JSON.parse(row.answersJson) : (row.answers || {});
-  } catch {
-    parsedAnswers = {};
-  }
-
+  const parsedAnswers = parseAnswers(row);
   const testData = await getTestData(row.testId);
   const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -303,20 +538,20 @@ async function openDetailModal(row) {
         const isCorrect = q.type === 'mcq' ? picked === q.answer : false;
         const pickedText =
           q.type === 'mcq' && picked !== null && picked !== undefined && q.options[picked] !== undefined
-            ? `<strong>${labels[picked]}.</strong> ${q.options[picked]}`
+            ? `<strong>${labels[picked]}.</strong> ${escapeHtml(q.options[picked])}`
             : '<em>Chưa chọn</em>';
         const correctText =
           q.type === 'mcq' && q.options[q.answer] !== undefined
-            ? `<strong>${labels[q.answer]}.</strong> ${q.options[q.answer]}`
-            : String(q.answer ?? '');
+            ? `<strong>${labels[q.answer]}.</strong> ${escapeHtml(q.options[q.answer])}`
+            : escapeHtml(String(q.answer ?? ''));
 
         return `
         <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="padding: 14px; box-shadow:none;">
-          <div><strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> ${q.tag ? `<span class="badge">${q.tag}</span>` : ''}</div>
-          <div style="margin: 6px 0;">${q.question}</div>
-          <div style="font-size: 13px;">HS chọn: ${pickedText}</div>
-          ${!isCorrect ? `<div style="font-size: 13px; margin-top: 2px;">Đáp án đúng: ${correctText}</div>` : ''}
-          ${q.explanation ? `<div class="muted" style="font-size: 13px; margin-top: 4px;"><em>Giải thích:</em> ${q.explanation}</div>` : ''}
+          <div><strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> ${q.tag ? `<span class="badge">${escapeHtml(q.tag)}</span>` : ''}</div>
+          <div class="rich-text" style="margin: 6px 0;">${escapeHtml(q.question)}</div>
+          <div class="rich-text" style="font-size: 13px;">HS chọn: ${pickedText}</div>
+          ${!isCorrect ? `<div class="rich-text" style="font-size: 13px; margin-top: 2px;">Đáp án đúng: ${correctText}</div>` : ''}
+          ${q.explanation ? `<div class="muted rich-text" style="font-size: 13px; margin-top: 4px;"><em>Giải thích:</em> ${escapeHtml(q.explanation)}</div>` : ''}
         </div>`;
       })
       .join('');
@@ -325,7 +560,7 @@ async function openDetailModal(row) {
     const entries = Object.entries(parsedAnswers);
     modalBody.innerHTML = entries.length
       ? `<table><thead><tr><th>Câu hỏi</th><th>Đáp án HS chọn</th></tr></thead><tbody>${entries
-          .map(([k, v]) => `<tr><td>${k}</td><td>${v === null ? 'Bỏ trống' : v}</td></tr>`)
+          .map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${v === null ? 'Bỏ trống' : escapeHtml(v)}</td></tr>`)
           .join('')}</tbody></table>`
       : '<p class="muted">Không có dữ liệu chi tiết từng câu cho bài làm này.</p>';
   }
@@ -334,50 +569,41 @@ async function openDetailModal(row) {
 }
 
 function render() {
-  const grade = filterGrade.value;
-  const subject = filterSubject.value;
-  const sid = filterStudent.value;
-  const tid = filterTest.value;
+  const seq = ++renderSeq;
+  const f = currentFilters();
   const period = filterPeriod.value;
-  const now = Date.now();
+  customRangeEl.classList.toggle('hidden', period !== 'custom');
+  const range = resolvePeriod(period, new Date(), filterFrom.value, filterTo.value);
 
-  const filtered = allRows.filter((row) => {
-    if (grade && row.grade !== grade) return false;
-    if (subject && row.subject !== subject) return false;
-    if (sid && row.studentId !== sid) return false;
-    if (tid && row.testId !== tid) return false;
-    const t = new Date(row.timestamp).getTime();
-    if (period === 'week' && now - t > 7 * 86400000) return false;
-    if (period === 'month' && now - t > 30 * 86400000) return false;
-    return true;
-  });
+  const filtered = allRows.filter((row) => rowPass(row, f) && inRange(row.timestamp, range));
 
-  const studentLabel = sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
+  const studentLabel = f.sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
   const scopeLabel = [
-    grade ? `Lớp ${grade}` : 'Tất cả khối',
-    subject ? `Môn ${subject}` : 'Tất cả môn'
+    f.grade ? `Lớp ${f.grade}` : 'Tất cả khối',
+    f.subject ? `Môn ${f.subject}` : 'Tất cả môn'
   ].join(' • ');
-  const periodLabel =
-    period === 'week' ? '7 ngày gần nhất (Tuần)' : period === 'month' ? '30 ngày gần nhất (Tháng)' : 'Toàn bộ thời gian';
 
   document.getElementById('report-meta').innerHTML = `
-    <div><strong>Đối tượng:</strong> ${studentLabel}</div>
-    <div><strong>Phạm vi:</strong> ${scopeLabel}</div>
-    <div><strong>Kỳ báo cáo:</strong> ${periodLabel} • Xuất ${new Date().toLocaleDateString('vi-VN')}</div>
+    <div><strong>Đối tượng:</strong> ${escapeHtml(studentLabel)}</div>
+    <div><strong>Phạm vi:</strong> ${escapeHtml(scopeLabel)}</div>
+    <div><strong>Kỳ báo cáo:</strong> ${escapeHtml(range.label)} • Xuất ${new Date().toLocaleDateString('vi-VN')}</div>
   `;
 
   document.getElementById('kpi-count').textContent = filtered.length;
 
   const scores10 = filtered.map(toScale10);
-  const avg = scores10.length ? scores10.reduce((a, b) => a + b, 0) / scores10.length : 0;
-  document.getElementById('kpi-avg').textContent = avg.toFixed(1);
+  const average = scores10.length ? avg(scores10) : 0;
+  document.getElementById('kpi-avg').textContent = average.toFixed(1);
 
   const deltaEl = document.getElementById('kpi-delta');
-  const prevAvg = getPreviousPeriodAvg(grade, subject, sid, tid, period, now);
+  let prevAvg = null;
+  if (range.prev) {
+    prevAvg = avg(allRows.filter((r) => rowPass(r, f) && inRange(r.timestamp, range.prev)).map(toScale10));
+  }
   if (prevAvg !== null && scores10.length) {
-    const diff = avg - prevAvg;
+    const diff = average - prevAvg;
     const sign = diff >= 0 ? '▲ +' : '▼ ';
-    deltaEl.textContent = `${sign}${diff.toFixed(1)} so với kỳ trước`;
+    deltaEl.textContent = `${sign}${diff.toFixed(1)} so với ${range.prev.label}`;
     deltaEl.className = `delta ${diff >= 0 ? 'up' : 'down'}`;
   } else {
     deltaEl.textContent = '';
@@ -393,7 +619,7 @@ function render() {
   const acc = sumTotal > 0 ? Math.round((sumScore / sumTotal) * 100) : 0;
   document.getElementById('kpi-acc').textContent = `${acc}%`;
 
-  renderCharts(filtered);
+  renderAnalytics(filtered, f, range, seq);
 
   const tbody = document.getElementById('table-body');
   const colCount = isTeacher() ? 7 : 6;
@@ -409,16 +635,16 @@ function render() {
       const key = getRowKey(r);
       const s10 = toScale10(r);
       const subjTag = r.subject
-        ? `<span class="subj-tag ${getSubjectClass(r.subject)}">${r.subject}${r.grade ? ' ' + r.grade : ''}</span>`
+        ? `<span class="subj-tag ${getSubjectClass(r.subject)}">${escapeHtml(r.subject)}${r.grade ? ' ' + escapeHtml(r.grade) : ''}</span>`
         : '—';
       return `
       <tr class="clickable" data-idx="${idx}">
         <td>${dateStr}</td>
-        <td><strong>${r.studentId}</strong>${r.studentName ? `<div class="muted" style="font-size:12px;">${r.studentName}</div>` : ''}</td>
+        <td><strong>${escapeHtml(r.studentId)}</strong>${r.studentName ? `<div class="muted" style="font-size:12px;">${escapeHtml(r.studentName)}</div>` : ''}</td>
         <td>${subjTag}</td>
-        <td>${r.testTitle}</td>
-        <td><span class="score-pill ${getScoreClass(s10)}">${s10.toFixed(1)}</span> <span class="muted">(${r.score}/${r.total})</span></td>
-        <td>${r.wrongTags || '—'}</td>
+        <td>${escapeHtml(r.testTitle)}</td>
+        <td><span class="score-pill ${getScoreClass(s10)}">${s10.toFixed(1)}</span> <span class="muted">(${escapeHtml(r.score)}/${escapeHtml(r.total)})</span></td>
+        <td>${escapeHtml(r.wrongTags || '—')}</td>
         <td class="no-print teacher-only">
           <button type="button" class="danger btn-sm delete-row-btn" data-key="${encodeURIComponent(key)}">Xóa</button>
         </td>
@@ -457,6 +683,8 @@ filterSubject.addEventListener('change', render);
 filterStudent.addEventListener('change', render);
 filterTest.addEventListener('change', render);
 filterPeriod.addEventListener('change', render);
+filterFrom.addEventListener('change', render);
+filterTo.addEventListener('change', render);
 printBtn.addEventListener('click', () => {
   if (!isTeacher()) return;
   window.print();
