@@ -60,7 +60,7 @@ export function initLayout(activePage = 'quiz') {
       <header class="site-header no-print">
         <div class="header-inner">
           <a href="./index.html" class="brand-link" aria-label="SAMEE Quiz Trang chủ">
-            <img src="./assets/samee-logo-light.png" alt="SAMEE Logo" class="brand-logo" />
+            <img src="./assets/samee-logo.png" alt="SAMEE Logo" class="brand-logo" />
             <span class="brand-pill">QUIZ</span>
           </a>
 
@@ -85,7 +85,7 @@ export function initLayout(activePage = 'quiz') {
           <div class="footer-grid">
             <div class="footer-brand-col">
               <a href="./index.html" class="brand-link">
-                <img src="./assets/samee-logo-light.png" alt="SAMEE Logo" class="footer-logo" />
+                <img src="./assets/samee-logo.png" alt="SAMEE Logo" class="footer-logo" />
               </a>
               <p class="footer-desc">
                 Nền tảng kiểm tra sau buổi học tối giản, tổ chức theo Khối lớp – Môn học – Chương, hiển thị công thức KaTeX và tổng kết tiến độ theo tuần/tháng.

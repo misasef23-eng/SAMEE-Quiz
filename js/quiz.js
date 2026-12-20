@@ -306,8 +306,16 @@ async function startQuiz(testMeta) {
   studentIdInput.classList.remove('input-alert');
   saveProfile(studentId, studentName);
 
-  const res = await fetch(testMeta.file);
-  currentTest = { ...testMeta, ...(await res.json()) };
+  let loaded;
+  try {
+    const res = await fetch(`${testMeta.file}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    loaded = await res.json();
+  } catch (err) {
+    alert(`Không tải được nội dung đề "${testMeta.title}" (${testMeta.file}). Lỗi: ${err.message}`);
+    return;
+  }
+  currentTest = { ...testMeta, ...loaded };
 
   document.getElementById('quiz-title').textContent =
     `[${currentTest.subject} ${currentTest.grade}] ${currentTest.title}`;
@@ -461,18 +469,47 @@ searchInput.addEventListener('input', () => {
   renderCatalog();
 });
 
+function normalizeTestMeta(t) {
+  return {
+    ...t,
+    grade: String(t.grade || '12'),
+    subject: t.subject || 'Toán',
+    chapter: t.chapter || 'Chủ đề chung'
+  };
+}
+
 async function init() {
   const saved = getSavedProfile();
   if (saved.studentId) studentIdInput.value = saved.studentId;
   if (saved.studentName) studentNameInput.value = saved.studentName;
   updateLocalCounter();
 
-  const res = await fetch('./tests/index.json');
-  testList = await res.json();
-
-  renderGradeTabs();
-  renderSubjectPills();
-  renderCatalog();
+  try {
+    const res = await fetch(`./tests/index.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} — Không tìm thấy file ./tests/index.json`);
+    }
+    const raw = await res.json();
+    if (!Array.isArray(raw)) {
+      throw new Error('File tests/index.json không đúng định dạng mảng JSON [...].');
+    }
+    testList = raw.map(normalizeTestMeta);
+    renderGradeTabs();
+    renderSubjectPills();
+    renderCatalog();
+  } catch (err) {
+    testList = [];
+    renderGradeTabs();
+    renderSubjectPills();
+    catalogContainer.innerHTML = `
+      <div class="card result-bad" style="box-shadow:none; margin:0;">
+        <strong>Không tải được danh sách đề:</strong> ${err.message}
+        <div class="muted" style="margin-top:6px;">
+          Kiểm tra lại thư mục <code>tests/</code> và file <code>tests/index.json</code> đã được đẩy đầy đủ lên repo chưa.
+        </div>
+      </div>`;
+    console.error('[SAMEE Quiz] Failed to load tests/index.json:', err);
+  }
 }
 
 init();

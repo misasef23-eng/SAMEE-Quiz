@@ -79,7 +79,7 @@ function renderMath(el) {
 
 async function loadTestIndex() {
   try {
-    const res = await fetch('./tests/index.json');
+    const res = await fetch(`./tests/index.json?t=${Date.now()}`, { cache: 'no-store' });
     const list = await res.json();
     list.forEach((t) => {
       testMetaMap[t.testId] = t;
@@ -94,7 +94,7 @@ async function getTestData(testId) {
   const meta = testMetaMap[testId];
   if (!meta || !meta.file) return null;
   try {
-    const res = await fetch(meta.file);
+    const res = await fetch(`${meta.file}?t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     testCache[testId] = data;
     return data;
