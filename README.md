@@ -1,4 +1,4 @@
-# SAMEE Quiz (v3.1)
+# SAMEE Quiz (v3.2)
 
 Ứng dụng web (hỗ trợ cài đặt PWA & làm bài offline) kiểm tra kiến thức sau mỗi buổi học, phân loại theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, đồng bộ bảng màu đỏ đô – giấy ấm cùng hệ sinh thái sản phẩm.
 

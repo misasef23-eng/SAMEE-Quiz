@@ -73,23 +73,25 @@ function getLatestAttemptMap(studentId) {
   return map;
 }
 
+function formatDateVN(dateStr) {
+  if (!dateStr) return '';
+  const parts = String(dateStr).split('-');
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return dateStr;
+}
+
 function renderGradeTabs() {
   const tabs = [
     ...CONFIG.GRADES,
-    { id: 'all', label: 'Tất cả khối' }
+    { id: 'all', label: 'Tất cả' }
   ];
 
   gradeTabsEl.innerHTML = tabs
     .map((g) => {
-      const count = g.id === 'all'
-        ? testList.length
-        : testList.filter((t) => String(t.grade) === String(g.id)).length;
       const isActive = selectedGrade === g.id;
       return `
         <button type="button" class="grade-tab ${isActive ? 'active' : ''}" data-grade="${g.id}">
-          <span>${g.label}</span>
-          ${g.badge ? `<span class="grade-priority-badge">${g.badge}</span>` : ''}
-          <span style="font-size:12px; opacity:0.8;">(${count})</span>
+          ${g.label}
         </button>`;
     })
     .join('');
@@ -105,23 +107,15 @@ function renderGradeTabs() {
 }
 
 function renderSubjectPills() {
-  const inGrade = selectedGrade === 'all'
-    ? testList
-    : testList.filter((t) => String(t.grade) === String(selectedGrade));
-
   const subjects = ['all', ...CONFIG.SUBJECTS];
 
   subjectPillsEl.innerHTML = subjects
     .map((subj) => {
-      const count = subj === 'all'
-        ? inGrade.length
-        : inGrade.filter((t) => t.subject === subj).length;
       const label = subj === 'all' ? 'Tất cả môn' : subj;
       const isActive = selectedSubject === subj;
       return `
         <button type="button" class="subject-pill ${isActive ? 'active' : ''}" data-subject="${subj}">
-          <span>${label}</span>
-          <span class="pill-count">${count}</span>
+          ${label}
         </button>`;
     })
     .join('');
@@ -178,36 +172,46 @@ function renderCatalog() {
     .map((g) => {
       const isOpen = groupIdx === 0 || Boolean(q);
       groupIdx += 1;
-      const cardsHtml = g.items
+
+      // Chỉ hiện nhãn môn/khối khi bộ lọc đang ở trạng thái "Tất cả" để tránh lặp thừa
+      let chapterTagHtml = '';
+      if (selectedSubject === 'all') {
+        const label = selectedGrade === 'all' ? `${g.subject} ${g.grade}` : g.subject;
+        chapterTagHtml = `<span class="subj-tag ${getSubjectClass(g.subject)}">${label}</span>`;
+      } else if (selectedGrade === 'all') {
+        chapterTagHtml = `<span class="subj-tag subj-grade">Lớp ${g.grade}</span>`;
+      }
+
+      const rowsHtml = g.items
         .map((t) => {
           const prev = attemptMap.get(t.testId);
-          let statusHtml = '<span class="status-pill status-todo">Chưa làm</span>';
+          let statusHtml = '';
           let btnText = 'Làm bài →';
           let btnClass = 'btn-sm start-test-btn';
           if (prev) {
             const s10 = Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0';
-            statusHtml = `<span class="status-pill status-done">Đã làm • ${s10}/10</span>`;
+            statusHtml = `<span class="status-pill status-done">Đã làm · ${s10}/10</span>`;
             btnText = 'Làm lại →';
             btnClass = 'secondary btn-sm start-test-btn';
           }
+
+          const metaParts = [
+            t.questionsCount != null ? `${t.questionsCount} câu` : null,
+            t.timeLimitMinutes != null ? `${t.timeLimitMinutes} phút` : null,
+            t.date ? formatDateVN(t.date) : null
+          ].filter(Boolean);
+
           return `
-            <article class="test-card">
-              <div>
-                <div class="test-card-top">
-                  <span class="test-code">${t.testId}</span>
-                  ${statusHtml}
-                </div>
-                <div class="test-card-title">${t.title}</div>
-                <div class="test-meta">
-                  <span>📝 ${t.questionsCount ?? '—'} câu</span>
-                  <span>⏱ ${t.timeLimitMinutes ?? '—'} phút</span>
-                  <span>📅 ${t.date}</span>
-                </div>
+            <div class="test-row">
+              <div class="test-row-info">
+                <div class="test-row-title">${t.title}</div>
+                <div class="test-row-meta">${metaParts.join(' · ')}</div>
               </div>
-              <div class="test-card-footer">
+              <div class="test-row-actions">
+                ${statusHtml}
                 <button type="button" class="${btnClass}" data-testid="${t.testId}">${btnText}</button>
               </div>
-            </article>`;
+            </div>`;
         })
         .join('');
 
@@ -216,12 +220,12 @@ function renderCatalog() {
           <summary>
             <div class="chapter-title-wrap">
               <span class="chapter-chevron">▶</span>
-              <span class="subj-tag ${getSubjectClass(g.subject)}">${g.subject} ${g.grade}</span>
+              ${chapterTagHtml}
               <span>${g.chapter}</span>
             </div>
             <span class="muted" style="font-size:12.5px; font-weight:500;">${g.items.length} đề</span>
           </summary>
-          <div class="tests-grid">${cardsHtml}</div>
+          <div class="tests-list">${rowsHtml}</div>
         </details>`;
     })
     .join('');
