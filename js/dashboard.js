@@ -6,6 +6,9 @@ import {
   clearAllLocalResults,
   getRowKey
 } from './api.js';
+import { initLayout } from './layout.js';
+
+initLayout('dashboard');
 
 const filterStudent = document.getElementById('filter-student');
 const filterTest = document.getElementById('filter-test');
@@ -35,6 +38,13 @@ let tagChart = null;
 function toScale10(r) {
   const total = Number(r.total);
   return total > 0 ? (Number(r.score) / total) * 10 : 0;
+}
+
+function getScoreClass(s) {
+  if (s >= 8) return 'score-high';
+  if (s >= 6.5) return 'score-mid';
+  if (s >= 5) return 'score-low';
+  return 'score-bad';
 }
 
 function renderMath(el) {
@@ -127,7 +137,6 @@ function getPreviousPeriodAvg(sid, tid, period, now) {
 }
 
 function renderCharts(filtered) {
-  // 1. Line Chart: xu hướng điểm số theo thời gian
   const chrono = [...filtered].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
   const lineLabels = chrono.map((r) => {
     const d = new Date(r.timestamp).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
@@ -148,8 +157,9 @@ function renderCharts(filtered) {
           borderColor: '#2563eb',
           backgroundColor: 'rgba(37, 99, 235, 0.12)',
           fill: true,
-          tension: 0.25,
-          pointRadius: 4
+          tension: 0.3,
+          pointRadius: 4,
+          pointBackgroundColor: '#2563eb'
         }
       ]
     },
@@ -159,12 +169,12 @@ function renderCharts(filtered) {
       animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        y: { min: 0, max: 10, ticks: { stepSize: 2 } }
+        y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#f1f5f9' } },
+        x: { grid: { display: false } }
       }
     }
   });
 
-  // 2. Horizontal Bar Chart: chuyên đề hay sai nhất
   const tagCounts = {};
   filtered.forEach((r) => {
     if (!r.wrongTags) return;
@@ -201,7 +211,8 @@ function renderCharts(filtered) {
       animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { beginAtZero: true, ticks: { precision: 0 } }
+        x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } },
+        y: { grid: { display: false } }
       }
     }
   });
@@ -237,7 +248,7 @@ async function openDetailModal(row) {
             : String(q.answer ?? '');
 
         return `
-        <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="padding: 14px;">
+        <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="padding: 14px; box-shadow:none;">
           <div><strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> ${q.tag ? `<span class="badge">${q.tag}</span>` : ''}</div>
           <div style="margin: 6px 0;">${q.question}</div>
           <div style="font-size: 13px;">HS chọn: ${pickedText}</div>
@@ -274,7 +285,6 @@ function render() {
     return true;
   });
 
-  // Header Meta
   const studentLabel = sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
   const periodLabel =
     period === 'week' ? '7 ngày gần nhất (Tuần)' : period === 'month' ? '30 ngày gần nhất (Tháng)' : 'Toàn bộ thời gian';
@@ -284,7 +294,6 @@ function render() {
     <div><strong>Ngày xuất:</strong> ${new Date().toLocaleDateString('vi-VN')}</div>
   `;
 
-  // KPIs
   document.getElementById('kpi-count').textContent = filtered.length;
 
   const scores10 = filtered.map(toScale10);
@@ -312,10 +321,8 @@ function render() {
   const acc = sumTotal > 0 ? Math.round((sumScore / sumTotal) * 100) : 0;
   document.getElementById('kpi-acc').textContent = `${acc}%`;
 
-  // Charts
   renderCharts(filtered);
 
-  // Table
   const tbody = document.getElementById('table-body');
   if (!filtered.length) {
     tbody.innerHTML = '<tr><td colspan="6" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>';
@@ -327,13 +334,13 @@ function render() {
     .map((r, idx) => {
       const dateStr = new Date(r.timestamp).toLocaleDateString('vi-VN');
       const key = getRowKey(r);
-      const scale10 = toScale10(r).toFixed(1);
+      const s10 = toScale10(r);
       return `
       <tr class="clickable" data-idx="${idx}">
         <td>${dateStr}</td>
         <td><strong>${r.studentId}</strong>${r.studentName ? `<div class="muted" style="font-size:12px;">${r.studentName}</div>` : ''}</td>
         <td>${r.testTitle}</td>
-        <td><strong>${scale10}</strong> <span class="muted">(${r.score}/${r.total})</span></td>
+        <td><span class="score-pill ${getScoreClass(s10)}">${s10.toFixed(1)}</span> <span class="muted">(${r.score}/${r.total})</span></td>
         <td>${r.wrongTags || '—'}</td>
         <td class="no-print">
           <button type="button" class="danger btn-sm delete-row-btn" data-key="${encodeURIComponent(key)}">Xóa</button>
@@ -361,7 +368,6 @@ function render() {
   });
 }
 
-// Đồng bộ ô nhận xét GV sang bản in PDF
 noteInput.addEventListener('input', () => {
   const val = noteInput.value.trim();
   notePrint.textContent = val;

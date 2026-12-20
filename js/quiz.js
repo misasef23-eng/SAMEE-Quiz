@@ -1,12 +1,16 @@
-import { submitResult, downloadLocalResults } from './api.js';
+import { submitResult, downloadLocalResults, getLocalResults } from './api.js';
+import { initLayout } from './layout.js';
+
+initLayout('quiz');
 
 const testSelect = document.getElementById('test-select');
 const startBtn = document.getElementById('start-btn');
 const submitBtn = document.getElementById('submit-btn');
-const setupCard = document.getElementById('setup-card');
+const setupWrapper = document.getElementById('setup-wrapper');
 const quizSection = document.getElementById('quiz-section');
 const quizForm = document.getElementById('quiz-form');
 const resultSection = document.getElementById('result-section');
+const localCountText = document.getElementById('local-count-text');
 
 let testList = [];
 let currentTest = null;
@@ -23,7 +27,15 @@ function renderMath(el) {
   }
 }
 
+function updateLocalCounter() {
+  const count = getLocalResults().length;
+  localCountText.textContent = count
+    ? `Đang lưu cục bộ ${count} bài làm trên trình duyệt này.`
+    : 'Chưa có bài làm nào được lưu trên máy này.';
+}
+
 async function init() {
+  updateLocalCounter();
   const res = await fetch('./tests/index.json');
   testList = await res.json();
   testSelect.innerHTML = testList
@@ -32,7 +44,7 @@ async function init() {
 }
 
 // Tách hàm render theo type để sau này thêm 'true_false' và 'short_answer'
-function renderQuestionInput(q, index) {
+function renderQuestionInput(q) {
   if (q.type === 'mcq') {
     const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
     return q.options
@@ -57,14 +69,30 @@ function gradeQuestion(q, formData) {
   return { isCorrect: false, value: null };
 }
 
+function updateProgress() {
+  if (!currentTest) return;
+  const total = currentTest.questions.length;
+  const formData = new FormData(quizForm);
+  let answered = 0;
+  currentTest.questions.forEach((q) => {
+    if (formData.get(`q_${q.id}`) !== null) answered += 1;
+  });
+  document.getElementById('progress-text').textContent = `${answered}/${total} câu`;
+  document.getElementById('progress-fill').style.width = `${total ? (answered / total) * 100 : 0}%`;
+}
+
 function startTimer(minutes) {
-  if (!minutes) return;
-  let seconds = minutes * 60;
   const timerEl = document.getElementById('timer');
+  if (!minutes) {
+    timerEl.classList.add('hidden');
+    return;
+  }
+  timerEl.classList.remove('hidden');
+  let seconds = minutes * 60;
   const tick = () => {
     const m = String(Math.floor(seconds / 60)).padStart(2, '0');
     const s = String(seconds % 60).padStart(2, '0');
-    timerEl.textContent = `${m}:${s}`;
+    timerEl.textContent = `⏱ ${m}:${s}`;
     if (seconds <= 0) {
       clearInterval(timerInterval);
       handleSubmit();
@@ -94,21 +122,24 @@ startBtn.addEventListener('click', async () => {
   quizForm.innerHTML = currentTest.questions
     .map(
       (q, idx) => `
-    <div class="card" data-qid="${q.id}">
+    <div class="card question-card" data-qid="${q.id}">
       <div>
         <strong>Câu ${idx + 1}:</strong>
         ${q.tag ? `<span class="badge">${q.tag}</span>` : ''}
       </div>
-      <div style="margin: 8px 0;">${q.question}</div>
-      ${renderQuestionInput(q, idx)}
+      <div style="margin: 10px 0 4px;">${q.question}</div>
+      ${renderQuestionInput(q)}
     </div>`
     )
     .join('');
 
-  setupCard.classList.add('hidden');
+  quizForm.addEventListener('change', updateProgress);
+  setupWrapper.classList.add('hidden');
   quizSection.classList.remove('hidden');
+  updateProgress();
   renderMath(quizForm);
   startTimer(currentTest.timeLimitMinutes);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 async function handleSubmit() {
@@ -134,11 +165,15 @@ async function handleSubmit() {
       wrongTags.push(q.tag);
     }
     detailsHtml.push(`
-      <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}">
+      <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="box-shadow:none; padding:16px;">
         <strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> ${q.question}
         ${q.explanation ? `<div class="muted" style="margin-top:6px;"><em>Giải thích:</em> ${q.explanation}</div>` : ''}
       </div>`);
   });
+
+  const total = currentTest.questions.length;
+  const scale10 = total ? ((score / total) * 10).toFixed(1) : '0.0';
+  const pct = total ? Math.round((score / total) * 100) : 0;
 
   const payload = {
     timestamp: new Date().toISOString(),
@@ -147,7 +182,7 @@ async function handleSubmit() {
     testId: currentTest.testId,
     testTitle: currentTest.title,
     score,
-    total: currentTest.questions.length,
+    total,
     wrongTags: [...new Set(wrongTags)],
     answers
   };
@@ -157,12 +192,30 @@ async function handleSubmit() {
     quizSection.classList.add('hidden');
     resultSection.classList.remove('hidden');
     resultSection.innerHTML = `
-      <h2 style="margin-top:0;">Kết quả: ${score} / ${currentTest.questions.length}</h2>
-      <p class="muted">Đã lưu kết quả cho mã HS <strong>${studentId}</strong>.</p>
+      <div class="result-hero">
+        <div>
+          <div style="font-size:13px; color:#93c5fd; font-weight:600;">HOÀN THÀNH BÀI KIỂM TRA</div>
+          <h2 style="margin:4px 0 4px; font-size:20px;">${currentTest.title}</h2>
+          <div style="font-size:13.5px; color:#cbd5e1;">Đã lưu cục bộ cho Mã HS <strong>${studentId}</strong></div>
+        </div>
+        <div style="text-align:right;">
+          <div class="result-score-big">${scale10} <span style="font-size:16px; font-weight:500; color:#cbd5e1;">/ 10</span></div>
+          <div style="font-size:13px; color:#93c5fd;">Đúng ${score}/${total} câu (${pct}%)</div>
+        </div>
+      </div>
+
       ${detailsHtml.join('')}
-      <button onclick="location.reload()">Làm đề khác</button>
+
+      <div class="row" style="margin-top: 16px;">
+        <button id="result-export-btn" type="button">Xuất file kết quả (.json)</button>
+        <button type="button" class="secondary" onclick="location.reload()">Làm đề khác</button>
+      </div>
     `;
+    document.getElementById('result-export-btn').addEventListener('click', () => {
+      downloadLocalResults(studentId);
+    });
     renderMath(resultSection);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
     submitBtn.disabled = false;
     document.getElementById('submit-status').textContent = 'Lỗi lưu kết quả, thử lại nhé.';

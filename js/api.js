@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 
 const LOCAL_KEY = 'samee_quiz_submissions_v1';
 
-function getLocal() {
+export function getLocalResults() {
   return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
 }
 
@@ -16,7 +16,7 @@ export function getRowKey(r) {
 
 export async function submitResult(payload) {
   if (CONFIG.STORAGE_MODE === 'local') {
-    const current = getLocal();
+    const current = getLocalResults();
     current.push({
       ...payload,
       wrongTags: (payload.wrongTags || []).join(', '),
@@ -37,7 +37,7 @@ export async function submitResult(payload) {
 
 export async function fetchAllResults() {
   if (CONFIG.STORAGE_MODE === 'local') {
-    return getLocal();
+    return getLocalResults();
   }
 
   const res = await fetch(`${CONFIG.API_URL}?action=getAll`);
@@ -47,7 +47,7 @@ export async function fetchAllResults() {
 
 // Học sinh tải file kết quả hoặc GV tải file backup toàn bộ (.json)
 export function downloadLocalResults(studentId = '', isBackup = false) {
-  const all = getLocal();
+  const all = getLocalResults();
   const data = studentId ? all.filter((r) => r.studentId === studentId) : all;
   if (!data.length) {
     alert('Chưa có dữ liệu bài làm nào được lưu trên máy này.');
@@ -67,7 +67,7 @@ export function downloadLocalResults(studentId = '', isBackup = false) {
 
 // GV nhập 1 hoặc nhiều file .json, tự động lọc trùng bài đã có
 export function mergeImportedResults(incomingList) {
-  const current = getLocal();
+  const current = getLocalResults();
   const seen = new Set(current.map(getRowKey));
 
   let added = 0;
@@ -86,7 +86,7 @@ export function mergeImportedResults(incomingList) {
 }
 
 export function deleteLocalResult(rowKey) {
-  const current = getLocal();
+  const current = getLocalResults();
   const next = current.filter((r) => getRowKey(r) !== rowKey);
   saveLocal(next);
   return next;
