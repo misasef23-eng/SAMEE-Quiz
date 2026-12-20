@@ -15,8 +15,9 @@ const INFO_CONTENT = {
       </ul>
       <p><strong>2. Dành cho Giáo viên:</strong></p>
       <ul>
-        <li>Chọn vai trò <strong>Giáo viên</strong> và vào mục <strong>Kết quả</strong>.</li>
-        <li>Bấm <strong>Nhập dữ liệu HS</strong> để gộp nhiều file kết quả cùng lúc (tự động lọc trùng), thêm <strong>Nhận xét của giáo viên</strong> rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
+        <li>Chọn vai trò <strong>Giáo viên</strong> để mở thêm mục <strong>Tạo đề</strong> và quyền quản lý tại mục <strong>Kết quả</strong>.</li>
+        <li>Tại <strong>Tạo đề</strong>: dán nhanh cả đề hoặc nhập từng câu kèm xem trước công thức KaTeX, sau đó tải 2 file JSON (file đề + <code>index.json</code>) thả vào repo.</li>
+        <li>Tại <strong>Kết quả</strong>: bấm <strong>Nhập dữ liệu HS</strong> để gộp nhiều file cùng lúc (tự lọc trùng), ghi <strong>Nhận xét của giáo viên</strong> rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
       </ul>
     `
   },
@@ -94,6 +95,7 @@ export function initLayout(activePage = 'quiz') {
           <nav class="main-nav" aria-label="Điều hướng chính">
             <a href="./index.html" class="nav-link ${activePage === 'quiz' ? 'active' : ''}">Làm bài</a>
             <a href="./dashboard.html" class="nav-link ${activePage === 'dashboard' ? 'active' : ''}">Kết quả</a>
+            <a href="./editor.html" class="nav-link teacher-only ${activePage === 'editor' ? 'active' : ''}">Tạo đề</a>
             <button type="button" class="nav-link nav-btn" data-info="guide">Hướng dẫn</button>
             <button type="button" id="pwa-install-btn" class="install-btn hidden">Cài ứng dụng</button>
             <button type="button" id="role-switch-btn" class="role-pill-btn">Học sinh ▾</button>
@@ -122,6 +124,7 @@ export function initLayout(activePage = 'quiz') {
               <ul>
                 <li><a href="./index.html">Kho đề kiểm tra</a></li>
                 <li><a href="./dashboard.html">Kết quả học tập</a></li>
+                <li class="teacher-only"><a href="./editor.html">Tạo đề kiểm tra</a></li>
                 <li><button type="button" class="footer-link-btn" data-info="guide">Hướng dẫn sử dụng</button></li>
                 <li><button type="button" class="footer-link-btn" id="footer-role-btn">Đổi vai trò (HS / GV)</button></li>
                 <li><button type="button" class="footer-link-btn" id="footer-install-btn">Cài như một ứng dụng</button></li>
@@ -183,7 +186,7 @@ export function initLayout(activePage = 'quiz') {
             </button>
             <button type="button" class="role-card" data-role-option="teacher">
               <div class="role-card-title">Giáo viên</div>
-              <div class="role-card-desc">Nhập dữ liệu học sinh, thêm nhận xét, quản lý kết quả và xuất báo cáo PDF.</div>
+              <div class="role-card-desc">Tạo đề thi mới, nhập dữ liệu học sinh, thêm nhận xét và xuất báo cáo PDF.</div>
             </button>
           </div>
 
