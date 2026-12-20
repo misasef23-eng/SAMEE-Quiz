@@ -1,6 +1,7 @@
 import {
   submitResult,
   downloadLocalResults,
+  shareLocalResults,
   getLocalResults,
   getSavedProfile,
   saveProfile
@@ -27,7 +28,7 @@ const resultSection = document.getElementById('result-section');
 
 let testList = [];
 let selectedGrade = CONFIG.DEFAULT_GRADE || '12';
-let selectedSubject = 'all';
+let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Toán';
 let searchQuery = '';
 let currentTest = null;
 let timerInterval = null;
@@ -107,7 +108,7 @@ function renderGradeTabs() {
 }
 
 function renderSubjectPills() {
-  const subjects = ['all', ...CONFIG.SUBJECTS];
+  const subjects = [...CONFIG.SUBJECTS, 'all'];
 
   subjectPillsEl.innerHTML = subjects
     .map((subj) => {
@@ -422,10 +423,14 @@ async function handleSubmit() {
       ${detailsHtml.join('')}
 
       <div class="row" style="margin-top: 16px;">
-        <button id="result-export-btn" type="button">Xuất file kết quả (.json)</button>
+        <button id="result-share-btn" type="button">Chia sẻ kết quả</button>
+        <button id="result-export-btn" type="button" class="outline-primary">Tải file (.json)</button>
         <button id="back-catalog-btn" type="button" class="secondary">Quay lại kho đề</button>
       </div>
     `;
+    document.getElementById('result-share-btn').addEventListener('click', () => {
+      shareLocalResults(studentId);
+    });
     document.getElementById('result-export-btn').addEventListener('click', () => {
       downloadLocalResults(studentId);
     });
@@ -452,6 +457,11 @@ cancelBtn.addEventListener('click', () => {
   clearInterval(timerInterval);
   quizSection.classList.add('hidden');
   setupWrapper.classList.remove('hidden');
+});
+
+document.getElementById('share-btn').addEventListener('click', () => {
+  const sid = studentIdInput.value.trim();
+  shareLocalResults(sid);
 });
 
 document.getElementById('export-btn').addEventListener('click', () => {

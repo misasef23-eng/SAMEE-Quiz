@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.2" />
+  <link rel="stylesheet" href="./css/style.css?v=3.5" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -39,14 +39,15 @@
           <div class="student-bar">
             <div>
               <label for="student-id">Mã số học sinh *</label>
-              <input id="student-id" placeholder="Ví dụ: HS01" required />
+              <input id="student-id" placeholder="Ví dụ: 387420489" required />
             </div>
             <div>
               <label for="student-name">Họ và tên (không bắt buộc)</label>
-              <input id="student-name" placeholder="Ví dụ: Nguyễn Minh Anh" />
+              <input id="student-name" placeholder="Ví dụ: Lê Ngân Anh" />
             </div>
-            <div>
-              <button id="export-btn" type="button" class="outline-primary">Xuất file kết quả (.json)</button>
+            <div class="student-bar-actions">
+              <button id="share-btn" type="button" class="outline-primary">Chia sẻ kết quả</button>
+              <button id="export-btn" type="button" class="secondary" title="Tải file kết quả (.json)">Tải (.json)</button>
             </div>
           </div>
           <div class="local-status-bar">
@@ -106,6 +107,6 @@
 
   <div id="site-footer"></div>
 
-  <script type="module" src="./js/quiz.js?v=3.2"></script>
+  <script type="module" src="./js/quiz.js?v=3.5"></script>
 </body>
 </html>

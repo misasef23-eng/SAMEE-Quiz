@@ -10,11 +10,11 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./assets/favicon.png" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <title>SAMEE Quiz — Dashboard Tổng kết</title>
+  <title>SAMEE Quiz — Kết quả học tập</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.2" />
+  <link rel="stylesheet" href="./css/style.css?v=3.4" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -29,15 +29,20 @@
       <div class="card no-print">
         <div class="page-title-bar">
           <div>
-            <h1>Dashboard Tổng kết</h1>
-            <div class="muted" style="font-size: 13.5px;">Lọc theo Khối, Môn học, Học sinh & xuất báo cáo PDF A4</div>
+            <h1 id="dashboard-title">Kết quả học tập</h1>
+            <div class="muted" id="dashboard-subtitle" style="font-size: 13.5px;">Xem lịch sử bài làm, chuyên đề cần ôn và chia sẻ kết quả</div>
           </div>
           <div class="row">
-            <input type="file" id="import-input" accept=".json" multiple hidden />
-            <button id="import-btn" type="button" class="outline-primary">Nhập dữ liệu HS</button>
-            <button id="backup-btn" type="button" class="secondary">Sao lưu (.json)</button>
-            <button id="clear-btn" type="button" class="danger">Xóa hết</button>
-            <button id="print-btn" type="button">Xuất PDF</button>
+            <!-- Nút dành cho Học sinh (chỉ xem & chia sẻ) -->
+            <button id="share-btn" type="button">Chia sẻ kết quả</button>
+            <button id="student-download-btn" type="button" class="outline-primary student-only">Tải (.json)</button>
+
+            <!-- Nút dành riêng cho Giáo viên -->
+            <input type="file" id="import-input" accept=".json,application/json,text/plain" multiple hidden />
+            <button id="import-btn" type="button" class="outline-primary teacher-only">Nhập dữ liệu HS</button>
+            <button id="backup-btn" type="button" class="secondary teacher-only">Sao lưu (.json)</button>
+            <button id="clear-btn" type="button" class="danger teacher-only">Xóa hết</button>
+            <button id="print-btn" type="button" class="teacher-only">Xuất PDF</button>
           </div>
         </div>
 
@@ -137,14 +142,15 @@
                 <th>Bài kiểm tra</th>
                 <th>Điểm</th>
                 <th>Chuyên đề cần ôn</th>
-                <th class="no-print" style="width: 68px;"></th>
+                <th class="no-print teacher-only" style="width: 68px;"></th>
               </tr>
             </thead>
             <tbody id="table-body"></tbody>
           </table>
         </div>
 
-        <div class="note-box empty-note" id="note-box">
+        <!-- Chỉ Giáo viên mới có quyền thêm nhận xét -->
+        <div class="note-box empty-note teacher-only" id="note-box">
           <strong>Nhận xét của giáo viên</strong>
           <textarea
             id="teacher-note-input"
@@ -174,6 +180,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dashboard.js?v=3.2"></script>
+  <script type="module" src="./js/dashboard.js?v=3.4"></script>
 </body>
 </html>

@@ -2,9 +2,11 @@ import {
   fetchAllResults,
   mergeImportedResults,
   downloadLocalResults,
+  shareLocalResults,
   deleteLocalResult,
   clearAllLocalResults,
-  getRowKey
+  getRowKey,
+  getUserRole
 } from './api.js';
 import { initLayout } from './layout.js';
 
@@ -20,6 +22,31 @@ const importBtn = document.getElementById('import-btn');
 const importInput = document.getElementById('import-input');
 const backupBtn = document.getElementById('backup-btn');
 const clearBtn = document.getElementById('clear-btn');
+const shareBtn = document.getElementById('share-btn');
+const studentDownloadBtn = document.getElementById('student-download-btn');
+const dashboardTitle = document.getElementById('dashboard-title');
+const dashboardSubtitle = document.getElementById('dashboard-subtitle');
+
+function isTeacher() {
+  return getUserRole() === 'teacher';
+}
+
+function applyRoleUI() {
+  const teacher = isTeacher();
+  if (dashboardTitle && dashboardSubtitle) {
+    if (teacher) {
+      dashboardTitle.textContent = 'Kết quả & Tổng kết';
+      dashboardSubtitle.textContent = 'Nhập dữ liệu học sinh, thêm nhận xét và xuất báo cáo PDF A4';
+    } else {
+      dashboardTitle.textContent = 'Kết quả học tập';
+      dashboardSubtitle.textContent = 'Xem lại lịch sử điểm số, chuyên đề cần ôn và chia sẻ kết quả cho giáo viên';
+    }
+  }
+  if (shareBtn) {
+    shareBtn.className = teacher ? 'secondary' : '';
+    shareBtn.textContent = teacher ? 'Chia sẻ (.json)' : 'Chia sẻ kết quả';
+  }
+}
 
 const noteInput = document.getElementById('teacher-note-input');
 const notePrint = document.getElementById('teacher-note-print');
@@ -356,8 +383,9 @@ function render() {
   renderCharts(filtered);
 
   const tbody = document.getElementById('table-body');
+  const colCount = isTeacher() ? 7 : 6;
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="${colCount}" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>`;
     return;
   }
 
@@ -378,7 +406,7 @@ function render() {
         <td>${r.testTitle}</td>
         <td><span class="score-pill ${getScoreClass(s10)}">${s10.toFixed(1)}</span> <span class="muted">(${r.score}/${r.total})</span></td>
         <td>${r.wrongTags || '—'}</td>
-        <td class="no-print">
+        <td class="no-print teacher-only">
           <button type="button" class="danger btn-sm delete-row-btn" data-key="${encodeURIComponent(key)}">Xóa</button>
         </td>
       </tr>`;
@@ -395,6 +423,7 @@ function render() {
 
   tbody.querySelectorAll('.delete-row-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (!isTeacher()) return;
       if (!confirm('Xóa bài làm này khỏi máy?')) return;
       const key = decodeURIComponent(btn.dataset.key);
       allRows = deleteLocalResult(key).map(enrichRow);
@@ -415,11 +444,24 @@ filterSubject.addEventListener('change', render);
 filterStudent.addEventListener('change', render);
 filterTest.addEventListener('change', render);
 filterPeriod.addEventListener('change', render);
-printBtn.addEventListener('click', () => window.print());
+printBtn.addEventListener('click', () => {
+  if (!isTeacher()) return;
+  window.print();
+});
+
+shareBtn.addEventListener('click', () => {
+  const sid = filterStudent.value;
+  shareLocalResults(sid, isTeacher() && !sid);
+});
+
+studentDownloadBtn.addEventListener('click', () => {
+  const sid = filterStudent.value;
+  downloadLocalResults(sid, false);
+});
 backupBtn.addEventListener('click', () => downloadLocalResults('', true));
 
 clearBtn.addEventListener('click', () => {
-  if (!allRows.length) return;
+  if (!isTeacher() || !allRows.length) return;
   if (!confirm('Xóa toàn bộ dữ liệu bài làm đang lưu trên trình duyệt này? (Nên bấm Backup trước)')) return;
   clearAllLocalResults();
   allRows = [];
@@ -427,7 +469,10 @@ clearBtn.addEventListener('click', () => {
   render();
 });
 
-importBtn.addEventListener('click', () => importInput.click());
+importBtn.addEventListener('click', () => {
+  if (!isTeacher()) return;
+  importInput.click();
+});
 
 importInput.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files || []);
@@ -459,7 +504,13 @@ detailModal.addEventListener('click', (e) => {
   if (e.target === detailModal) detailModal.classList.add('hidden');
 });
 
+window.addEventListener('samee:role-change', () => {
+  applyRoleUI();
+  render();
+});
+
 async function init() {
+  applyRoleUI();
   await loadTestIndex();
   allRows = (await fetchAllResults()).map(enrichRow);
   populateFilters();

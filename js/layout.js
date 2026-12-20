@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { getUserRole, setUserRole } from './api.js';
 import { initPWA } from './pwa.js';
 
 const INFO_CONTENT = {
@@ -7,15 +8,15 @@ const INFO_CONTENT = {
     html: `
       <p><strong>1. Dành cho Học sinh:</strong></p>
       <ul>
-        <li>Nhập đúng <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>HS01</code>) — hệ thống sẽ tự ghi nhớ cho các lần làm bài tiếp theo.</li>
-        <li>Chọn <strong>Khối lớp</strong> (mặc định mở sẵn Lớp 12) → chọn <strong>Môn học</strong> (Toán, Hóa, Sinh) → bấm <strong>Làm bài →</strong> trên thẻ đề tương ứng.</li>
-        <li>Hoàn thành và nộp bài để xem điểm kèm lời giải chi tiết ngay lập tức.</li>
-        <li>Khi giáo viên yêu cầu tổng kết tuần/tháng, bấm <strong>Xuất file kết quả (.json)</strong> và gửi qua kênh lớp học.</li>
+        <li>Chọn vai trò <strong>Học sinh</strong> ở lần truy cập đầu tiên (có thể đổi lại bất cứ lúc nào).</li>
+        <li>Nhập đúng <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>387420489</code>) — hệ thống tự ghi nhớ cho các lần sau.</li>
+        <li>Chọn Khối lớp và Môn học rồi bấm <strong>Làm bài →</strong> để làm bài và xem giải thích chi tiết.</li>
+        <li>Khi cần gửi điểm cho giáo viên, bấm <strong>Chia sẻ kết quả</strong> (hỗ trợ gửi thẳng qua Zalo, Messenger, AirDrop trên iPhone) hoặc <strong>Tải (.json)</strong>.</li>
       </ul>
       <p><strong>2. Dành cho Giáo viên:</strong></p>
       <ul>
-        <li>Vào trang <strong>Dashboard GV</strong> → bấm <strong>Nhập dữ liệu HS</strong> để gộp nhiều file kết quả cùng lúc (tự động lọc trùng).</li>
-        <li>Lọc theo Khối, Môn học, Mã HS, Bài kiểm tra và Tuần/Tháng, ghi nhận xét rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
+        <li>Chọn vai trò <strong>Giáo viên</strong> và vào mục <strong>Kết quả</strong>.</li>
+        <li>Bấm <strong>Nhập dữ liệu HS</strong> để gộp nhiều file kết quả cùng lúc (tự động lọc trùng), thêm <strong>Nhận xét của giáo viên</strong> rồi bấm <strong>Xuất PDF</strong> gửi phụ huynh.</li>
       </ul>
     `
   },
@@ -23,7 +24,7 @@ const INFO_CONTENT = {
     title: 'Lộ trình nâng cấp SAMEE Quiz',
     html: `
       <ul>
-        <li><strong>Hiện tại:</strong> Kho đề theo Khối 12/11 → Môn Toán/Hóa/Sinh → Chương/Chủ đề, hiển thị công thức chuẩn, chấm điểm kèm giải thích và báo cáo Dashboard xuất PDF A4.</li>
+        <li><strong>Hiện tại:</strong> Phân quyền Học sinh / Giáo viên, kho đề theo Khối 12/11 → Môn Toán/Hóa/Sinh → Chương, chia sẻ nhanh trên iPhone, xem chi tiết bài làm và xuất báo cáo PDF A4.</li>
         <li><strong>Sắp tới:</strong> Bổ sung dạng câu hỏi <em>Đúng / Sai</em> nhiều ý và <em>Trả lời ngắn</em> theo cấu trúc đề thi mới.</li>
         <li><strong>Mở rộng:</strong> Đồng bộ trực tuyến tự động khi quy mô lớp học mở rộng.</li>
       </ul>
@@ -36,7 +37,7 @@ const INFO_CONTENT = {
       <ul>
         <li>Kết quả bài làm được lưu trực tiếp trên thiết bị của người dùng để theo dõi tiến độ thuận tiện.</li>
         <li>Hệ thống không thu thập dữ liệu ngầm, không hiển thị quảng cáo và không chia sẻ thông tin với bên thứ ba.</li>
-        <li>Học sinh chủ động xuất file kết quả và gửi cho giáo viên khi có yêu cầu tổng kết định kỳ.</li>
+        <li>Học sinh chủ động chia sẻ file kết quả cho giáo viên khi có yêu cầu tổng kết định kỳ.</li>
       </ul>
     `
   },
@@ -46,11 +47,37 @@ const INFO_CONTENT = {
       <ul>
         <li>Học sinh sử dụng đúng Mã số học sinh cá nhân để việc thống kê tiến độ tuần/tháng được chính xác.</li>
         <li>Nội dung đề kiểm tra và lời giải thuộc bản quyền biên soạn của giáo viên phụ trách lớp học, chỉ dùng cho mục đích học tập nội bộ.</li>
-        <li>Khuyến nghị không xóa dữ liệu trình duyệt trước khi đã xuất file kết quả gửi giáo viên.</li>
+        <li>Khuyến nghị không xóa dữ liệu trình duyệt trước khi đã chia sẻ kết quả gửi giáo viên.</li>
       </ul>
     `
   }
 };
+
+function updateRoleBadge(role) {
+  const effectiveRole = role || 'student';
+  document.body.dataset.role = effectiveRole;
+  const pill = document.getElementById('role-switch-btn');
+  if (pill) {
+    pill.textContent = effectiveRole === 'teacher' ? 'Giáo viên ▾' : 'Học sinh ▾';
+    pill.title = 'Bấm để đổi vai trò Học sinh / Giáo viên';
+  }
+}
+
+export function openRoleModal(allowClose = true) {
+  const modal = document.getElementById('role-modal');
+  const closeBtn = document.getElementById('role-modal-close');
+  if (!modal) return;
+
+  const currentRole = getUserRole();
+  modal.dataset.allowClose = allowClose ? 'true' : 'false';
+  if (closeBtn) closeBtn.classList.toggle('hidden', !allowClose);
+
+  modal.querySelectorAll('.role-card').forEach((card) => {
+    card.classList.toggle('selected', card.dataset.roleOption === currentRole);
+  });
+
+  modal.classList.remove('hidden');
+}
 
 export function initLayout(activePage = 'quiz') {
   const headerMount = document.getElementById('site-header');
@@ -66,9 +93,10 @@ export function initLayout(activePage = 'quiz') {
 
           <nav class="main-nav" aria-label="Điều hướng chính">
             <a href="./index.html" class="nav-link ${activePage === 'quiz' ? 'active' : ''}">Làm bài</a>
-            <a href="./dashboard.html" class="nav-link ${activePage === 'dashboard' ? 'active' : ''}">Dashboard GV</a>
+            <a href="./dashboard.html" class="nav-link ${activePage === 'dashboard' ? 'active' : ''}">Kết quả</a>
             <button type="button" class="nav-link nav-btn" data-info="guide">Hướng dẫn</button>
             <button type="button" id="pwa-install-btn" class="install-btn hidden">Cài ứng dụng</button>
+            <button type="button" id="role-switch-btn" class="role-pill-btn">Học sinh ▾</button>
           </nav>
         </div>
       </header>
@@ -93,8 +121,9 @@ export function initLayout(activePage = 'quiz') {
               <h4>Khám phá</h4>
               <ul>
                 <li><a href="./index.html">Kho đề kiểm tra</a></li>
-                <li><a href="./dashboard.html">Dashboard giáo viên</a></li>
+                <li><a href="./dashboard.html">Kết quả học tập</a></li>
                 <li><button type="button" class="footer-link-btn" data-info="guide">Hướng dẫn sử dụng</button></li>
+                <li><button type="button" class="footer-link-btn" id="footer-role-btn">Đổi vai trò (HS / GV)</button></li>
                 <li><button type="button" class="footer-link-btn" id="footer-install-btn">Cài như một ứng dụng</button></li>
                 <li><button type="button" class="footer-link-btn" data-info="roadmap">Lộ trình cập nhật</button></li>
               </ul>
@@ -127,6 +156,7 @@ export function initLayout(activePage = 'quiz') {
         </div>
       </footer>
 
+      <!-- Modal Thông tin / Chính sách / Hướng dẫn -->
       <div id="info-modal" class="modal-backdrop hidden no-print">
         <div class="modal modal-sm">
           <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
@@ -136,9 +166,36 @@ export function initLayout(activePage = 'quiz') {
           <div id="info-modal-body" class="info-modal-body"></div>
         </div>
       </div>
+
+      <!-- Modal Chọn vai trò (lần truy cập đầu tiên & khi muốn chuyển đổi) -->
+      <div id="role-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="role-modal-title">
+        <div class="modal modal-sm">
+          <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+            <h3 id="role-modal-title" style="margin: 0;">Chào mừng đến với SAMEE Quiz</h3>
+            <button id="role-modal-close" type="button" class="secondary btn-sm hidden">Đóng</button>
+          </div>
+          <p class="muted" style="margin: 0 0 16px;">Bạn đang sử dụng với vai trò nào?</p>
+
+          <div class="role-grid">
+            <button type="button" class="role-card" data-role-option="student">
+              <div class="role-card-title">Học sinh</div>
+              <div class="role-card-desc">Làm bài kiểm tra, xem lịch sử điểm của mình và chia sẻ kết quả gửi giáo viên.</div>
+            </button>
+            <button type="button" class="role-card" data-role-option="teacher">
+              <div class="role-card-title">Giáo viên</div>
+              <div class="role-card-desc">Nhập dữ liệu học sinh, thêm nhận xét, quản lý kết quả và xuất báo cáo PDF.</div>
+            </button>
+          </div>
+
+          <p class="muted" style="font-size: 12.5px; margin: 14px 0 0; text-align: center;">
+            Bạn có thể đổi vai trò bất cứ lúc nào ở góc trên hoặc cuối trang.
+          </p>
+        </div>
+      </div>
     `;
   }
 
+  // Modal thông tin
   const infoModal = document.getElementById('info-modal');
   const infoTitle = document.getElementById('info-modal-title');
   const infoBody = document.getElementById('info-modal-body');
@@ -160,6 +217,45 @@ export function initLayout(activePage = 'quiz') {
     infoModal.addEventListener('click', (e) => {
       if (e.target === infoModal) infoModal.classList.add('hidden');
     });
+  }
+
+  // Modal vai trò
+  const roleModal = document.getElementById('role-modal');
+  const roleClose = document.getElementById('role-modal-close');
+  const roleSwitchBtn = document.getElementById('role-switch-btn');
+  const footerRoleBtn = document.getElementById('footer-role-btn');
+
+  if (roleModal) {
+    roleModal.querySelectorAll('.role-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const chosen = card.dataset.roleOption;
+        setUserRole(chosen);
+        updateRoleBadge(chosen);
+        roleModal.classList.add('hidden');
+      });
+    });
+
+    if (roleClose) {
+      roleClose.addEventListener('click', () => roleModal.classList.add('hidden'));
+    }
+    roleModal.addEventListener('click', (e) => {
+      if (e.target === roleModal && roleModal.dataset.allowClose === 'true') {
+        roleModal.classList.add('hidden');
+      }
+    });
+  }
+
+  if (roleSwitchBtn) roleSwitchBtn.addEventListener('click', () => openRoleModal(true));
+  if (footerRoleBtn) footerRoleBtn.addEventListener('click', () => openRoleModal(true));
+
+  window.addEventListener('samee:role-change', (e) => {
+    updateRoleBadge(e.detail.role);
+  });
+
+  const savedRole = getUserRole();
+  updateRoleBadge(savedRole);
+  if (!savedRole) {
+    openRoleModal(false);
   }
 
   initPWA();

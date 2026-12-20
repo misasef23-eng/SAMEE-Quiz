@@ -784,3 +784,75 @@ tbody tr.clickable:hover { background: var(--surface-subtle); }
   .note-print-text { display: block !important; }
   .note-box.empty-note { display: none !important; }
 }
+
+
+/* ===== ROLE SWITCHER & PERMISSIONS ===== */
+body[data-role="student"] .teacher-only { display: none !important; }
+body[data-role="teacher"] .student-only { display: none !important; }
+
+.role-pill-btn {
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+.role-pill-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary-border);
+  transform: none;
+}
+
+.student-bar-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (max-width: 520px) {
+  .role-grid { grid-template-columns: 1fr; }
+}
+
+.role-card {
+  text-align: left;
+  background: var(--surface-subtle);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+.role-card:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  transform: translateY(-2px);
+}
+.role-card.selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(162, 60, 62, 0.14);
+}
+.role-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.role-card-desc {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
