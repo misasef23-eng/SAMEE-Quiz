@@ -175,12 +175,12 @@ function renderCharts(filtered) {
         {
           label: 'Điểm (thang 10)',
           data: lineData,
-          borderColor: '#2563eb',
-          backgroundColor: 'rgba(37, 99, 235, 0.12)',
+          borderColor: '#a23c3e',
+          backgroundColor: 'rgba(162, 60, 62, 0.12)',
           fill: true,
           tension: 0.3,
           pointRadius: 4,
-          pointBackgroundColor: '#2563eb'
+          pointBackgroundColor: '#a23c3e'
         }
       ]
     },
@@ -190,7 +190,7 @@ function renderCharts(filtered) {
       animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#f1f5f9' } },
+        y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#f2efec' } },
         x: { grid: { display: false } }
       }
     }
@@ -220,7 +220,7 @@ function renderCharts(filtered) {
         {
           label: 'Số lần sai',
           data: sortedTags.length ? sortedTags.map((t) => t[1]) : [0],
-          backgroundColor: sortedTags.length ? '#ef4444' : '#cbd5e1',
+          backgroundColor: sortedTags.length ? '#a23c3e' : '#d6d0ca',
           borderRadius: 6
         }
       ]
@@ -232,7 +232,7 @@ function renderCharts(filtered) {
       animation: false,
       plugins: { legend: { display: false } },
       scales: {
-        x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } },
+        x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f2efec' } },
         y: { grid: { display: false } }
       }
     }

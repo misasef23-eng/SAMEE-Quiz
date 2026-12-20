@@ -55,11 +55,11 @@ function updateLocalCounter() {
   const all = getLocalResults();
   const mine = sid ? all.filter((r) => r.studentId === sid) : all;
   if (!all.length) {
-    localCountText.textContent = 'Chưa có bài làm nào được lưu trên máy này.';
+    localCountText.textContent = 'Chưa có bài làm nào được lưu trên thiết bị này.';
   } else if (sid) {
     localCountText.textContent = `Mã HS ${sid}: đã lưu ${mine.length} lượt làm bài (tổng trên máy: ${all.length}).`;
   } else {
-    localCountText.textContent = `Đang lưu cục bộ ${all.length} bài làm trên trình duyệt này.`;
+    localCountText.textContent = `Đã lưu ${all.length} bài làm trên thiết bị này.`;
   }
 }
 
@@ -183,10 +183,12 @@ function renderCatalog() {
           const prev = attemptMap.get(t.testId);
           let statusHtml = '<span class="status-pill status-todo">Chưa làm</span>';
           let btnText = 'Làm bài →';
+          let btnClass = 'btn-sm start-test-btn';
           if (prev) {
             const s10 = Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0';
             statusHtml = `<span class="status-pill status-done">Đã làm • ${s10}/10</span>`;
             btnText = 'Làm lại →';
+            btnClass = 'secondary btn-sm start-test-btn';
           }
           return `
             <article class="test-card">
@@ -203,7 +205,7 @@ function renderCatalog() {
                 </div>
               </div>
               <div class="test-card-footer">
-                <button type="button" class="btn-sm start-test-btn" data-testid="${t.testId}">${btnText}</button>
+                <button type="button" class="${btnClass}" data-testid="${t.testId}">${btnText}</button>
               </div>
             </article>`;
         })
@@ -403,13 +405,13 @@ async function handleSubmit() {
     resultSection.innerHTML = `
       <div class="result-hero">
         <div>
-          <div style="font-size:12.5px; color:#93c5fd; font-weight:600;">${currentTest.subject} ${currentTest.grade} • HOÀN THÀNH</div>
+          <div style="font-size:12.5px; color:#fce4e4; font-weight:600;">${currentTest.subject} ${currentTest.grade} • HOÀN THÀNH</div>
           <h2 style="margin:4px 0 4px; font-size:20px;">${currentTest.title}</h2>
-          <div style="font-size:13.5px; color:#cbd5e1;">Đã lưu cục bộ cho Mã HS <strong>${studentId}</strong></div>
+          <div style="font-size:13.5px; color:rgba(255,255,255,0.85);">Đã lưu kết quả cho Mã HS <strong>${studentId}</strong></div>
         </div>
         <div style="text-align:right;">
-          <div class="result-score-big">${scale10} <span style="font-size:16px; font-weight:500; color:#cbd5e1;">/ 10</span></div>
-          <div style="font-size:13px; color:#93c5fd;">Đúng ${score}/${total} câu (${pct}%)</div>
+          <div class="result-score-big">${scale10} <span style="font-size:16px; font-weight:500; color:rgba(255,255,255,0.85);">/ 10</span></div>
+          <div style="font-size:13px; color:#fce4e4;">Đúng ${score}/${total} câu (${pct}%)</div>
         </div>
       </div>
 

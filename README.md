@@ -1,45 +1,46 @@
-# SAMEE Quiz (v3.0 PWA)
+# SAMEE Quiz (v3.1)
 
-Ứng dụng **Progressive Web App (PWA)** kiểm tra sau buổi học tổ chức theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, hỗ trợ công thức KaTeX, cài đặt ra màn hình chính (iPhone/Android/Desktop), làm bài offline và xuất báo cáo Dashboard PDF chuẩn A4.
+Ứng dụng web (hỗ trợ cài đặt PWA & làm bài offline) kiểm tra kiến thức sau mỗi buổi học, phân loại theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, đồng bộ bảng màu đỏ đô – giấy ấm cùng hệ sinh thái sản phẩm.
 
-## 1. Tính năng PWA mới (v3.0)
-- **Cài đặt như ứng dụng gốc:** Có đầy đủ `manifest.json`, `apple-touch-icon.png` (nền trắng chuẩn iOS), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (đã xử lý xóa viền đen).
-- **Hoạt động ngoại tuyến (Offline-Ready):** `sw.js` tự động cache giao diện, thư viện KaTeX/Chart.js và các đề đã tải; dùng chiến lược *Network-first* cho đề JSON để luôn cập nhật đề mới nhất khi có mạng.
-- **Nút cài nhanh:** Tự động hiển thị nút **Cài ứng dụng** trên Chrome/Edge/Android và **Cài lên iPhone** (kèm hướng dẫn chi tiết) trên Safari iOS.
-
-## 2. Cấu trúc thư mục
+## 1. Cấu trúc thư mục
 ```text
 samee-quiz/
-├── .nojekyll                    # Đảm bảo GitHub Pages phục vụ toàn bộ file tĩnh
-├── manifest.json                # Khai báo PWA (relative paths cho GitHub Pages)
-├── sw.js                        # Service Worker hỗ trợ offline & tự dọn cache cũ
-├── index.html                   # Kho đề 3 tầng (Khối -> Môn -> Chương/Thẻ đề) & làm bài
-├── dashboard.html               # Dashboard GV (lọc Khối/Môn/HS/Tuần/Tháng, biểu đồ, PDF)
+├── .nojekyll                    # Đảm bảo GitHub Pages phục vụ đầy đủ file tĩnh
+├── manifest.json                # Cấu hình ứng dụng cài đặt ra màn hình chính
+├── sw.js                        # Service Worker hỗ trợ tải nhanh & làm bài offline
+├── index.html                   # Trang học sinh: kho đề 3 tầng & làm bài
+├── dashboard.html               # Dashboard giáo viên: lọc, biểu đồ, xem chi tiết, xuất PDF A4
 ├── assets/
-│   ├── samee-quiz-logo.png      # Logo ngang SAMEE Quiz tách nền
-│   ├── icon-192.png             # App icon 192x192 (bo góc trong suốt, không viền đen)
-│   ├── icon-512.png             # App icon 512x512 (bo góc trong suốt, không viền đen)
-│   ├── icon-maskable-512.png    # Adaptive icon Android (nền trắng chuẩn)
-│   ├── apple-touch-icon.png     # Icon iOS 180x180 (nền trắng chuẩn)
+│   ├── samee-quiz-logo.png      # Logo ngang SAMEE Quiz tông đỏ đô (#a23c3e)
+│   ├── icon-192.png             # App icon 192x192 (bo góc trong suốt)
+│   ├── icon-512.png             # App icon 512x512 (bo góc trong suốt)
+│   ├── icon-maskable-512.png    # Adaptive icon Android
+│   ├── apple-touch-icon.png     # Icon iOS 180x180
 │   └── favicon.png              # Favicon trình duyệt
-├── css/style.css                # Giao diện v3.0 (Header sáng đồng bộ logo) + @media print A4
+├── css/style.css                # Giao diện đỏ đô – nền giấy ấm (#f6f5f3) + in PDF A4
 ├── js/
-│   ├── config.js                # Cấu hình Khối, Môn, thông tin liên hệ, chế độ lưu
-│   ├── layout.js                # Header, Footer & Modal hướng dẫn/chính sách
-│   ├── pwa.js                   # Đăng ký SW, nút Cài ứng dụng & chỉ báo Offline
-│   ├── api.js                   # Lưu cục bộ, ghi nhớ Mã HS, xuất/nhập JSON, Google Sheets
-│   ├── quiz.js                  # Kho đề 3 tầng, trạng thái Đã làm, chấm điểm KaTeX
-│   └── dashboard.js             # Thống kê, biểu đồ Chart.js & xuất PDF
+│   ├── config.js                # Cấu hình Khối, Môn, thông tin liên hệ & chế độ lưu
+│   ├── layout.js                # Header, Footer & Modal hướng dẫn / chính sách
+│   ├── pwa.js                   # Đăng ký Service Worker & hướng dẫn cài ứng dụng
+│   ├── api.js                   # Lưu dữ liệu, ghi nhớ Mã HS, xuất/nhập JSON lọc trùng
+│   ├── quiz.js                  # Kho đề 3 tầng, trạng thái bài làm & chấm điểm KaTeX
+│   └── dashboard.js             # Thống kê tuần/tháng, biểu đồ Chart.js & xuất PDF
 ├── tests/
 │   ├── index.json               # Danh mục đề (grade, subject, chapter)
 │   ├── lop-12/{toan,hoa,sinh}/  # Đề Lớp 12 (ưu tiên mở sẵn)
 │   └── lop-11/{toan,hoa,sinh}/  # Đề Lớp 11
-└── backend/Code.gs              # Google Apps Script (trạng thái chờ, bật khi cần)
+└── backend/Code.gs              # Google Apps Script (trạng thái chờ, kích hoạt khi cần)
 ```
 
-## 3. Chạy thử trên máy
+## 2. Triển khai (GitHub Pages / Cloudflare Pages)
+- Đẩy toàn bộ nội dung **bên trong** thư mục `samee-quiz/` lên thư mục gốc của repository.
+- Chạy thử trên máy:
 ```bash
 cd samee-quiz
 python3 -m http.server 8000
 ```
-Truy cập `http://localhost:8000/`.
+Mở `http://localhost:8000/`.
+
+## 3. Thêm đề mới sau mỗi buổi học
+1. Tạo file JSON mới trong `tests/lop-12/...` hoặc `tests/lop-11/...`.
+2. Khai báo thêm mục tương ứng vào `tests/index.json`.

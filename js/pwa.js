@@ -11,8 +11,33 @@ function isStandalone() {
   );
 }
 
+function showInstallGuide() {
+  const infoModal = document.getElementById('info-modal');
+  const infoTitle = document.getElementById('info-modal-title');
+  const infoBody = document.getElementById('info-modal-body');
+  if (!infoModal || !infoTitle || !infoBody) return;
+
+  infoTitle.textContent = 'Cài SAMEE Quiz như một ứng dụng';
+  infoBody.innerHTML = isIos()
+    ? `
+      <ol style="padding-left:20px; margin:8px 0;">
+        <li style="margin-bottom:8px;">Mở trang này bằng trình duyệt <strong>Safari</strong> trên iPhone / iPad.</li>
+        <li style="margin-bottom:8px;">Bấm biểu tượng <strong>Chia sẻ (Share)</strong> ở thanh công cụ phía dưới.</li>
+        <li style="margin-bottom:8px;">Chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>.</li>
+        <li>Bấm <strong>Thêm</strong> để mở nhanh SAMEE Quiz ngay từ màn hình chính.</li>
+      </ol>
+    `
+    : `
+      <ol style="padding-left:20px; margin:8px 0;">
+        <li style="margin-bottom:8px;">Mở trang này bằng trình duyệt <strong>Chrome</strong> hoặc <strong>Edge</strong>.</li>
+        <li style="margin-bottom:8px;">Bấm biểu tượng <strong>Cài đặt</strong> trên thanh địa chỉ (hoặc menu <strong>⋮ → Cài đặt ứng dụng</strong> trên điện thoại Android).</li>
+        <li>Xác nhận <strong>Cài đặt</strong> để sử dụng thuận tiện ngay trên màn hình chính.</li>
+      </ol>
+    `;
+  infoModal.classList.remove('hidden');
+}
+
 export function initPWA() {
-  // 1. Đăng ký Service Worker
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch((err) => {
@@ -21,24 +46,22 @@ export function initPWA() {
     });
   }
 
-  // 2. Đồng bộ trạng thái Online / Offline trên Header
-  const modePill = document.getElementById('pwa-status-pill');
-  const updateOnlineStatus = () => {
-    if (!modePill) return;
-    if (navigator.onLine) {
-      modePill.innerHTML = '<span class="mode-dot"></span>Local Mode';
-      modePill.title = 'Đang trực tuyến • Lưu dữ liệu cục bộ';
-    } else {
-      modePill.innerHTML = '<span class="mode-dot offline"></span>Offline';
-      modePill.title = 'Chế độ ngoại tuyến • Vẫn làm bài và lưu kết quả bình thường';
-    }
-  };
-  window.addEventListener('online', updateOnlineStatus);
-  window.addEventListener('offline', updateOnlineStatus);
-  updateOnlineStatus();
-
-  // 3. Nút Cài ứng dụng (Android/Chrome/Edge + hướng dẫn iOS)
   const installBtn = document.getElementById('pwa-install-btn');
+  const footerInstallBtn = document.getElementById('footer-install-btn');
+
+  if (footerInstallBtn) {
+    footerInstallBtn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        if (installBtn) installBtn.classList.add('hidden');
+        return;
+      }
+      showInstallGuide();
+    });
+  }
+
   if (!installBtn || isStandalone()) return;
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -54,7 +77,6 @@ export function initPWA() {
 
   if (isIos()) {
     installBtn.classList.remove('hidden');
-    installBtn.textContent = 'Cài lên iPhone';
   }
 
   installBtn.addEventListener('click', async () => {
@@ -67,23 +89,6 @@ export function initPWA() {
       deferredPrompt = null;
       return;
     }
-
-    if (isIos()) {
-      const infoModal = document.getElementById('info-modal');
-      const infoTitle = document.getElementById('info-modal-title');
-      const infoBody = document.getElementById('info-modal-body');
-      if (infoModal && infoTitle && infoBody) {
-        infoTitle.textContent = 'Cài SAMEE Quiz lên màn hình chính iPhone / iPad';
-        infoBody.innerHTML = `
-          <ol style="padding-left:20px; margin:8px 0;">
-            <li style="margin-bottom:8px;">Mở trang này bằng trình duyệt <strong>Safari</strong>.</li>
-            <li style="margin-bottom:8px;">Bấm biểu tượng <strong>Chia sẻ (Share)</strong> ở thanh dưới cùng màn hình.</li>
-            <li style="margin-bottom:8px;">Cuộn xuống chọn <strong>Thêm vào MH chính (Add to Home Screen)</strong>.</li>
-            <li>Bấm <strong>Thêm</strong> — ứng dụng SAMEE Quiz sẽ xuất hiện như app gốc và hỗ trợ làm bài offline.</li>
-          </ol>
-        `;
-        infoModal.classList.remove('hidden');
-      }
-    }
+    showInstallGuide();
   });
 }

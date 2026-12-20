@@ -1,13 +1,13 @@
 {
   "name": "SAMEE Quiz — Kiểm tra sau buổi học",
   "short_name": "SAMEE Quiz",
-  "description": "Ứng dụng kiểm tra kiến thức Toán, Hóa, Sinh theo Khối lớp – Môn – Chương, hỗ trợ công thức KaTeX và làm bài offline.",
+  "description": "Ứng dụng kiểm tra kiến thức Toán, Hóa, Sinh theo Khối lớp – Môn học – Chương.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "background_color": "#f6f5f3",
+  "theme_color": "#a23c3e",
   "lang": "vi",
   "icons": [
     {

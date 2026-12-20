@@ -1,17 +1,17 @@
-const CACHE_NAME = 'samee-quiz-v3.0';
+const CACHE_NAME = 'samee-quiz-v3.1';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './dashboard.html',
   './manifest.json',
-  './css/style.css?v=3.0',
+  './css/style.css?v=3.1',
   './js/config.js',
   './js/api.js',
   './js/layout.js',
   './js/pwa.js',
-  './js/quiz.js?v=3.0',
-  './js/dashboard.js?v=3.0',
+  './js/quiz.js?v=3.1',
+  './js/dashboard.js?v=3.1',
   './assets/samee-quiz-logo.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   const isSameOrigin = url.origin === self.location.origin;
 
-  // Network-first cho dữ liệu đề JSON & trang HTML/JS/CSS để luôn nhận bản cập nhật mới nhất khi có mạng
+  // Network-first cho đề JSON & giao diện để luôn nhận bản cập nhật mới nhất khi có mạng
   const isDynamic =
     isSameOrigin &&
     (req.mode === 'navigate' ||
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first (kèm cập nhật nền) cho ảnh, icon, font và thư viện CDN (KaTeX, Chart.js)
+  // Cache-first cho ảnh, icon, font và thư viện KaTeX / Chart.js
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
