@@ -123,6 +123,26 @@ function extractNumber(text, keywordRegex) {
   return m ? Number(m[1]) : null;
 }
 
+function getExistingTestIds(excludeId = null) {
+  const ids = new Set();
+  builtinIndex.forEach((t) => {
+    if (t && t.testId) ids.add(t.testId);
+  });
+  getCustomTests().forEach((t) => {
+    if (t && t.testId) ids.add(t.testId);
+  });
+  if (excludeId) ids.delete(excludeId);
+  return ids;
+}
+
+function makeUniqueTestId(baseId, excludeId = null) {
+  const taken = getExistingTestIds(excludeId);
+  if (!taken.has(baseId)) return baseId;
+  let n = 2;
+  while (taken.has(`${baseId}-${n}`)) n += 1;
+  return `${baseId}-${n}`;
+}
+
 function autoSuggestTestId() {
   if (manualTestId) return;
   const subj = SUBJECT_META[state.subject] || { code: 'DE' };
@@ -133,7 +153,8 @@ function autoSuggestTestId() {
     ? `B${String(lessonNum).padStart(2, '0')}`
     : `B${(state.date || '').slice(5).replace('-', '') || '01'}`;
 
-  state.testId = `${subj.code}${state.grade}-${cCode}-${bCode}`;
+  const baseId = `${subj.code}${state.grade}-${cCode}-${bCode}`;
+  state.testId = makeUniqueTestId(baseId, editingTestId);
   metaTestId.value = state.testId;
 }
 
@@ -703,7 +724,38 @@ refreshClassUrlUI();
 
 function saveCurrentTest(alsoShare = false) {
   if (!validateBeforeSave()) return;
-  const saved = upsertCustomTest(buildCurrentTestObject());
+  const candidate = buildCurrentTestObject();
+  const targetId = candidate.testId;
+
+  const builtinDup = builtinIndex.find((t) => t.testId === targetId);
+  if (builtinDup) {
+    const suggested = makeUniqueTestId(targetId, editingTestId);
+    const ok = confirm(
+      `Mã đề "${targetId}" đã trùng với đề có sẵn trong hệ thống ("${builtinDup.title}").\n\n` +
+      `Để tránh ghi đè và trộn dữ liệu kết quả, bấm OK để tự động đổi mã thành "${suggested}" rồi lưu, hoặc bấm Hủy để bạn tự sửa mã đề.`
+    );
+    if (!ok) {
+      metaTestId.focus();
+      return;
+    }
+    state.testId = suggested;
+    candidate.testId = suggested;
+    metaTestId.value = suggested;
+  } else if (editingTestId !== targetId) {
+    const customDup = getCustomTests().find((t) => t.testId === targetId);
+    if (customDup) {
+      const ok = confirm(
+        `Mã đề "${targetId}" đã tồn tại trong danh sách đề tự tạo ("${customDup.title}").\n\n` +
+        `Bấm OK để ghi đè lên đề cũ, hoặc bấm Hủy để đổi sang mã đề khác.`
+      );
+      if (!ok) {
+        metaTestId.focus();
+        return;
+      }
+    }
+  }
+
+  const saved = upsertCustomTest(candidate);
   if (!saved) return;
 
   editingTestId = saved.testId;

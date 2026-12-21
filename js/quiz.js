@@ -27,8 +27,7 @@ initLayout('quiz');
 
 const studentIdInput = document.getElementById('student-id');
 const studentNameInput = document.getElementById('student-name');
-const gradeTabsEl = document.getElementById('grade-tabs');
-const subjectPillsEl = document.getElementById('subject-pills');
+const courseSelectEl = document.getElementById('course-select');
 const searchInput = document.getElementById('test-search');
 const importQuizBtn = document.getElementById('import-quiz-btn');
 const importQuizInput = document.getElementById('import-quiz-input');
@@ -52,10 +51,13 @@ const resetDraftBtn = document.getElementById('reset-draft-btn');
 const jumpUnansweredBtn = document.getElementById('jump-unanswered-btn');
 const resultSection = document.getElementById('result-section');
 
+const COURSE_PREF_KEY = 'samee_quiz_course_v1';
+
 let builtinTestList = [];
+let customIdSet = new Set();
 let testList = [];
 let selectedGrade = CONFIG.DEFAULT_GRADE || '12';
-let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Toán';
+let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Sinh';
 let searchQuery = '';
 let currentTest = null;
 let timerInterval = null;
@@ -135,149 +137,251 @@ function formatDateVN(dateStr) {
   return dateStr;
 }
 
-function renderGradeTabs() {
-  const tabs = [
-    ...CONFIG.GRADES,
-    { id: 'all', label: 'Tất cả' }
-  ];
+function loadSavedCourse() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COURSE_PREF_KEY) || 'null');
+    if (raw && raw.grade && raw.subject) {
+      selectedGrade = String(raw.grade);
+      selectedSubject = String(raw.subject);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
-  gradeTabsEl.innerHTML = tabs
-    .map((g) => {
-      const isActive = selectedGrade === g.id;
-      return `
-        <button type="button" class="grade-tab ${isActive ? 'active' : ''}" data-grade="${g.id}">
-          ${g.label}
-        </button>`;
+function saveCoursePref() {
+  try {
+    localStorage.setItem(
+      COURSE_PREF_KEY,
+      JSON.stringify({ grade: String(selectedGrade), subject: String(selectedSubject) })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getCourseOptions() {
+  const seen = new Set();
+  const options = [];
+  const grades = CONFIG.GRADES || [{ id: '12' }, { id: '11' }];
+  const subjects = CONFIG.SUBJECTS || ['Sinh', 'Toán', 'Hóa'];
+  // Đưa môn mặc định lên trước để thuận tiện chọn
+  const orderedSubjects = [
+    ...subjects.filter((s) => s === CONFIG.DEFAULT_SUBJECT),
+    ...subjects.filter((s) => s !== CONFIG.DEFAULT_SUBJECT)
+  ];
+  grades.forEach((g) => {
+    orderedSubjects.forEach((subj) => {
+      const key = `${subj}::${g.id}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        options.push({ subject: subj, grade: String(g.id), label: `${subj} ${g.id}` });
+      }
+    });
+  });
+  // Bổ sung nếu có đề thuộc môn/khối ngoài CONFIG
+  testList.forEach((t) => {
+    const key = `${t.subject}::${t.grade}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      options.push({ subject: t.subject, grade: String(t.grade), label: `${t.subject} ${t.grade}` });
+    }
+  });
+  return options;
+}
+
+function renderCourseSelect() {
+  if (!courseSelectEl) return;
+  const options = getCourseOptions();
+  const currentKey = `${selectedSubject}::${selectedGrade}`;
+  if (!options.some((o) => `${o.subject}::${o.grade}` === currentKey) && options.length) {
+    selectedSubject = options[0].subject;
+    selectedGrade = options[0].grade;
+  }
+  courseSelectEl.innerHTML = options
+    .map((o) => {
+      const val = `${o.subject}::${o.grade}`;
+      const sel = val === `${selectedSubject}::${selectedGrade}` ? 'selected' : '';
+      return `<option value="${escapeHtml(val)}" ${sel}>${escapeHtml(o.label)}</option>`;
     })
     .join('');
+}
 
-  gradeTabsEl.querySelectorAll('.grade-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedGrade = btn.dataset.grade;
-      renderGradeTabs();
-      renderSubjectPills();
+if (courseSelectEl) {
+  courseSelectEl.addEventListener('change', () => {
+    const [subj, grade] = String(courseSelectEl.value || '').split('::');
+    if (subj && grade) {
+      selectedSubject = subj;
+      selectedGrade = grade;
+      saveCoursePref();
       renderCatalog();
-    });
+    }
   });
 }
 
-function renderSubjectPills() {
-  const subjects = [...CONFIG.SUBJECTS, 'all'];
-
-  subjectPillsEl.innerHTML = subjects
-    .map((subj) => {
-      const label = subj === 'all' ? 'Tất cả môn' : subj;
-      const isActive = selectedSubject === subj;
-      return `
-        <button type="button" class="subject-pill ${isActive ? 'active' : ''}" data-subject="${subj}">
-          ${label}
-        </button>`;
-    })
-    .join('');
-
-  subjectPillsEl.querySelectorAll('.subject-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      selectedSubject = btn.dataset.subject;
-      renderSubjectPills();
-      renderCatalog();
-    });
-  });
+function formatShortDateVN(isoDate) {
+  if (!isoDate) return '';
+  const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}` : formatDateVN(isoDate);
 }
 
 function renderCatalog() {
   const sid = getStudentId();
   const attemptMap = getLatestAttemptMap(sid);
+  const draftsMap = getQuizDrafts(sid);
   const q = searchQuery.trim().toLowerCase();
 
-  const filtered = testList.filter((t) => {
-    if (selectedGrade !== 'all' && String(t.grade) !== String(selectedGrade)) return false;
-    if (selectedSubject !== 'all' && t.subject !== selectedSubject) return false;
-    if (q) {
-      const hay = `${t.title} ${t.chapter} ${t.testId} ${t.subject} lớp ${t.grade}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+  // Tất cả đề thuộc khóa học đang chọn (1 Khối + 1 Môn)
+  const courseTests = testList.filter(
+    (t) => String(t.grade) === String(selectedGrade) && t.subject === selectedSubject
+  );
+
+  // 1. Tiến độ khóa học
+  const totalCourse = courseTests.length;
+  const doneCourse = courseTests.filter((t) => attemptMap.has(t.testId)).length;
+  const coursePct = totalCourse ? Math.round((doneCourse / totalCourse) * 100) : 0;
+
+  const progressHtml = totalCourse
+    ? `
+      <div class="course-progress">
+        <div class="course-progress-head">
+          <span>Tiến độ khóa học</span>
+          <span class="course-progress-count">Đã làm ${doneCourse} / ${totalCourse} đề</span>
+        </div>
+        <div class="course-progress-track">
+          <div class="course-progress-fill" style="width:${coursePct}%"></div>
+        </div>
+      </div>`
+    : '';
+
+  // 2. Việc cần làm (chỉ hiện khi không tìm kiếm và có ít nhất 1 đề đang làm dở hoặc mới giao)
+  const inProgressItems = [];
+  const newAssignedItems = [];
+
+  if (!q) {
+    courseTests.forEach((t) => {
+      const draft = draftsMap[t.testId];
+      const draftAnswered = draft && draft.answers ? Object.keys(draft.answers).length : 0;
+      if (draft && draftAnswered > 0) {
+        inProgressItems.push({ test: t, draft, draftAnswered });
+      } else if ((customIdSet.has(t.testId) || t.isNew) && !attemptMap.has(t.testId)) {
+        newAssignedItems.push(t);
+      }
+    });
+
+    // Sắp xếp đề làm dở mới nhất lên trước
+    inProgressItems.sort((a, b) =>
+      String(b.draft.updatedAt || '').localeCompare(String(a.draft.updatedAt || ''))
+    );
+    // Sắp xếp đề mới giao theo ngày mới nhất / mã đề
+    newAssignedItems.sort((a, b) =>
+      String(b.date || '').localeCompare(String(a.date || '')) ||
+      String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
+    );
+  }
+
+  let todoHtml = '';
+  if (inProgressItems.length || newAssignedItems.length) {
+    const draftCards = inProgressItems
+      .map(({ test: t, draftAnswered }) => {
+        const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
+        return `
+          <div class="todo-card todo-draft">
+            <div class="todo-info">
+              <div class="todo-title">Đang làm dở: ${escapeHtml(t.title)}</div>
+              <div class="todo-sub">Đã trả lời ${draftAnswered}${totalLabel} câu</div>
+            </div>
+            <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm tiếp</button>
+          </div>`;
+      })
+      .join('');
+
+    const newCards = newAssignedItems
+      .map((t) => {
+        const metaParts = [
+          t.questionsCount != null ? `${t.questionsCount} câu` : null,
+          t.timeLimitMinutes != null ? `${t.timeLimitMinutes} phút` : null,
+          t.date ? `giao ngày ${formatShortDateVN(t.date)}` : null
+        ].filter(Boolean);
+        return `
+          <div class="todo-card todo-new">
+            <div class="todo-info">
+              <div class="todo-title">Mới giao: ${escapeHtml(t.title)}</div>
+              <div class="todo-sub">${escapeHtml(metaParts.join(' · '))}</div>
+            </div>
+            <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm bài</button>
+          </div>`;
+      })
+      .join('');
+
+    todoHtml = `
+      <div class="catalog-section">
+        <div class="catalog-section-label">Việc cần làm</div>
+        <div class="todo-list">${draftCards}${newCards}</div>
+      </div>`;
+  }
+
+  // 3. Lọc theo từ khóa tìm kiếm (trong khóa học đang chọn)
+  const filtered = q
+    ? courseTests.filter((t) => {
+        const hay = `${t.title} ${t.chapter} ${t.testId}`.toLowerCase();
+        return hay.includes(q);
+      })
+    : courseTests;
 
   if (!filtered.length) {
     catalogContainer.innerHTML = `
+      ${progressHtml}
       <div style="text-align:center; padding:32px 12px;" class="muted">
-        Không tìm thấy đề kiểm tra nào phù hợp bộ lọc hiện tại.
+        Không tìm thấy đề kiểm tra nào phù hợp.
       </div>`;
     return;
   }
 
-  // Nhóm theo Khối + Môn + Chương (giữ đúng thứ tự ưu tiên Lớp 12 trước)
+  // Nhóm theo Chương
   const groups = new Map();
   filtered.forEach((t) => {
-    const groupKey = `${t.grade}__${t.subject}__${t.chapter}`;
+    const groupKey = t.chapter;
     if (!groups.has(groupKey)) {
-      groups.set(groupKey, {
-        grade: t.grade,
-        subject: t.subject,
-        chapter: t.chapter,
-        items: []
-      });
+      groups.set(groupKey, { chapter: t.chapter, items: [] });
     }
     groups.get(groupKey).items.push(t);
   });
 
   let groupIdx = 0;
-  catalogContainer.innerHTML = [...groups.values()]
+  const chaptersHtml = [...groups.values()]
     .map((g) => {
-      const isOpen = groupIdx === 0 || Boolean(q);
-      groupIdx += 1;
-
-      // Chỉ hiện nhãn môn/khối khi bộ lọc đang ở trạng thái "Tất cả" để tránh lặp thừa
-      let chapterTagHtml = '';
-      if (selectedSubject === 'all') {
-        const label = selectedGrade === 'all' ? `${escapeHtml(g.subject)} ${escapeHtml(g.grade)}` : escapeHtml(g.subject);
-        chapterTagHtml = `<span class="subj-tag ${getSubjectClass(g.subject)}">${label}</span>`;
-      } else if (selectedGrade === 'all') {
-        chapterTagHtml = `<span class="subj-tag subj-grade">Lớp ${escapeHtml(g.grade)}</span>`;
-      }
-
       g.items.sort((a, b) =>
         String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
       );
-      const draftsMap = getQuizDrafts(getStudentId());
+
+      const doneInChap = g.items.filter((t) => attemptMap.has(t.testId)).length;
+      const hasDraftInChap = g.items.some((t) => {
+        const d = draftsMap[t.testId];
+        return d && d.answers && Object.keys(d.answers).length > 0;
+      });
+      const isOpen = groupIdx === 0 || Boolean(q) || hasDraftInChap;
+      groupIdx += 1;
+
       const rowsHtml = g.items
         .map((t) => {
           const prev = attemptMap.get(t.testId);
           const draft = draftsMap[t.testId];
           const draftAnswered = draft && draft.answers ? Object.keys(draft.answers).length : 0;
-          let statusHtml = '';
-          let btnText = 'Làm bài →';
-          let btnClass = 'btn-sm start-test-btn';
+
+          let statusHtml = `<span class="lesson-status-todo">Chưa làm</span>`;
           if (draft && draftAnswered > 0) {
-            const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
-            statusHtml = `<span class="status-pill status-draft">Đang làm dở · ${draftAnswered}${totalLabel} câu</span>`;
-            btnText = 'Làm tiếp →';
-            btnClass = 'btn-sm start-test-btn';
+            statusHtml = `<span class="status-pill status-draft">Làm dở</span>`;
           } else if (prev) {
             const s10 = Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0';
-            statusHtml = `<span class="status-pill status-done">Đã làm · ${s10}/10</span>`;
-            btnText = 'Làm lại →';
-            btnClass = 'secondary btn-sm start-test-btn';
+            statusHtml = `<span class="status-pill status-done">${s10}/10</span>`;
           }
 
-          const metaParts = [
-            t.questionsCount != null ? `${t.questionsCount} câu` : null,
-            t.timeLimitMinutes != null ? `${t.timeLimitMinutes} phút` : null,
-            t.date ? formatDateVN(t.date) : null
-          ].filter(Boolean);
-
           return `
-            <div class="test-row">
-              <div class="test-row-info">
-                <div class="test-row-title">${escapeHtml(t.title)}</div>
-                <div class="test-row-meta">${escapeHtml(metaParts.join(' · '))}</div>
-              </div>
-              <div class="test-row-actions">
-                ${statusHtml}
-                <button type="button" class="${btnClass}" data-testid="${escapeHtml(t.testId)}">${btnText}</button>
-              </div>
-            </div>`;
+            <button type="button" class="lesson-row start-test-btn" data-testid="${escapeHtml(t.testId)}">
+              <span class="lesson-row-title">${escapeHtml(t.title)}</span>
+              <span class="lesson-row-status">${statusHtml}</span>
+            </button>`;
         })
         .join('');
 
@@ -285,16 +389,23 @@ function renderCatalog() {
         <details class="chapter-group" ${isOpen ? 'open' : ''}>
           <summary>
             <div class="chapter-title-wrap">
-              <span class="chapter-chevron">▶</span>
-              ${chapterTagHtml}
+              <span class="chapter-chevron">›</span>
               <span>${escapeHtml(g.chapter)}</span>
             </div>
-            <span class="muted" style="font-size:12.5px; font-weight:500;">${g.items.length} đề</span>
+            <span class="chapter-count">${doneInChap}/${g.items.length} đề</span>
           </summary>
           <div class="tests-list">${rowsHtml}</div>
         </details>`;
     })
     .join('');
+
+  catalogContainer.innerHTML = `
+    ${progressHtml}
+    ${todoHtml}
+    <div class="catalog-section">
+      <div class="catalog-section-label">Theo chương</div>
+      <div class="chapters-box">${chaptersHtml}</div>
+    </div>`;
 
   catalogContainer.querySelectorAll('.start-test-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -752,6 +863,7 @@ function normalizeTestMeta(t) {
 
 function rebuildCombinedTestList() {
   const custom = getCustomTests().map(normalizeTestMeta);
+  customIdSet = new Set(custom.map((t) => t.testId));
   const byId = new Map();
   // Đề tự tạo / đề nhập từ GV luôn được ưu tiên hiển thị trước
   custom.forEach((t) => byId.set(t.testId, t));
@@ -793,10 +905,10 @@ if (importQuizBtn && importQuizInput) {
     // Tự động chuyển sang đúng Khối và Môn của đề vừa nhập để học sinh thấy ngay
     if (firstImported) {
       selectedGrade = String(firstImported.grade || '12');
-      selectedSubject = firstImported.subject || 'Toán';
+      selectedSubject = firstImported.subject || 'Sinh';
+      saveCoursePref();
     }
-    renderGradeTabs();
-    renderSubjectPills();
+    renderCourseSelect();
     renderCatalog();
 
     const parts = [];
@@ -844,9 +956,9 @@ function receiveTest(rawTest) {
   rebuildCombinedTestList();
   const t = imported[0];
   selectedGrade = String(t.grade || '12');
-  selectedSubject = t.subject || 'Toán';
-  renderGradeTabs();
-  renderSubjectPills();
+  selectedSubject = t.subject || 'Sinh';
+  saveCoursePref();
+  renderCourseSelect();
   renderCatalog();
   showIncomingCard(t, added > 0);
 }
@@ -923,9 +1035,9 @@ async function init() {
     console.warn('[SAMEE Quiz] Built-in tests index unavailable:', err);
   }
 
+  loadSavedCourse();
   rebuildCombinedTestList();
-  renderGradeTabs();
-  renderSubjectPills();
+  renderCourseSelect();
   renderCatalog();
   initInAppWarning();
   await handleIncomingLink();
