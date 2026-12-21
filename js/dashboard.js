@@ -11,6 +11,8 @@ import {
 } from './api.js';
 import { initLayout } from './layout.js';
 import { escapeHtml } from './util.js';
+import { parseResultsFromText } from './share.js';
+import { selectRowsToSend, sendResultsText, describeSendResult } from './send.js';
 import {
   resolvePeriod,
   inRange,
@@ -65,7 +67,7 @@ function applyRoleUI() {
   }
   if (shareBtn) {
     shareBtn.className = teacher ? 'secondary' : '';
-    shareBtn.textContent = teacher ? 'Chia sẻ (.json)' : 'Chia sẻ kết quả';
+    shareBtn.textContent = teacher ? 'Chia sẻ (.json)' : 'Gửi kết quả cho thầy/cô';
   }
 }
 
@@ -690,9 +692,20 @@ printBtn.addEventListener('click', () => {
   window.print();
 });
 
-shareBtn.addEventListener('click', () => {
+shareBtn.addEventListener('click', async () => {
   const sid = filterStudent.value;
-  shareLocalResults(sid, isTeacher() && !sid);
+  if (isTeacher()) {
+    shareLocalResults(sid, !sid);
+    return;
+  }
+  // Học sinh: gửi bằng tin nhắn văn bản (các bài chưa gửi)
+  if (!sid) {
+    alert('Hãy chọn Mã HS của bạn ở bộ lọc trước khi gửi.');
+    return;
+  }
+  const sel = selectRowsToSend(sid, { resendIfNone: true });
+  const res = await sendResultsText(sel.rows, 'share');
+  alert(describeSendResult(res, sel.remaining));
 });
 
 studentDownloadBtn.addEventListener('click', () => {
@@ -739,6 +752,62 @@ importInput.addEventListener('change', async (e) => {
   populateFilters();
   render();
 });
+
+// ===== DÁN KẾT QUẢ TỪ TIN NHẮN =====
+const pasteBtn = document.getElementById('paste-btn');
+const pasteModal = document.getElementById('paste-modal');
+const pasteText = document.getElementById('paste-text');
+const pasteResult = document.getElementById('paste-result');
+
+function showPasteResult(msg) {
+  pasteResult.textContent = msg;
+  pasteResult.classList.remove('hidden');
+}
+
+async function importFromPastedText() {
+  const text = pasteText.value;
+  if (!text.trim()) {
+    showPasteResult('Ô đang trống. Hãy dán tin nhắn học sinh gửi vào đây.');
+    return;
+  }
+  const { rows, bad, found } = await parseResultsFromText(text);
+  if (!found) {
+    showPasteResult('Không tìm thấy "Mã kết quả" nào trong nội dung vừa dán. Hãy chắc là bạn đã sao chép cả dòng bắt đầu bằng SQR1.');
+    return;
+  }
+  const { added } = mergeImportedResults(rows);
+  const dup = rows.length - added;
+  const parts = [`Đã nhập ${added} bài mới`];
+  if (dup > 0) parts.push(`bỏ qua ${dup} bài trùng`);
+  if (bad > 0) parts.push(`${bad} mã bị lỗi hoặc thiếu ký tự (nhờ học sinh gửi lại)`);
+  showPasteResult(`${parts.join(', ')}.`);
+  pasteText.value = '';
+  allRows = (await fetchAllResults()).map(enrichRow);
+  populateFilters();
+  render();
+}
+
+if (pasteBtn) {
+  pasteBtn.addEventListener('click', () => {
+    if (!isTeacher()) return;
+    pasteResult.classList.add('hidden');
+    pasteModal.classList.remove('hidden');
+    pasteText.focus();
+  });
+  document.getElementById('paste-close').addEventListener('click', () => pasteModal.classList.add('hidden'));
+  pasteModal.addEventListener('click', (e) => {
+    if (e.target === pasteModal) pasteModal.classList.add('hidden');
+  });
+  document.getElementById('paste-go').addEventListener('click', importFromPastedText);
+  document.getElementById('paste-clipboard').addEventListener('click', async () => {
+    try {
+      pasteText.value = await navigator.clipboard.readText();
+      await importFromPastedText();
+    } catch {
+      showPasteResult('Trình duyệt không cho đọc bộ nhớ tạm. Hãy bấm giữ vào ô trống, chọn Dán, rồi bấm "Nhập kết quả".');
+    }
+  });
+}
 
 modalClose.addEventListener('click', () => detailModal.classList.add('hidden'));
 detailModal.addEventListener('click', (e) => {

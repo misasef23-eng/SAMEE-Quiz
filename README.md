@@ -1,4 +1,4 @@
-# SAMEE Quiz (v3.9)
+# SAMEE Quiz (v4.0)
 
 Ứng dụng web (hỗ trợ cài đặt PWA & làm bài offline) kiểm tra kiến thức sau mỗi buổi học, phân loại theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, tích hợp **Hệ thống quản lý & chia sẻ file đề trực tiếp qua Zalo / Messenger** và trang **Kết quả** xuất báo cáo PDF khổ A4.
 
@@ -73,3 +73,22 @@ samee-quiz/
 - **An toàn dữ liệu:** xin trình duyệt lưu dữ liệu bền; nhắc học sinh gửi kết quả khi có ≥ 3 bài chưa gửi hoặc đã quá 7 ngày chưa gửi.
 - **Dashboard:** kỳ báo cáo theo tuần/tháng lịch (so sánh với kỳ liền trước), xu hướng điểm từng học sinh (kèm trung bình các bạn), tỷ lệ đúng theo chuyên đề, bảng tổng hợp theo học sinh.
 - Lưu ý: thống kê theo chuyên đề cần đối chiếu bài làm với đề; nếu đề đã bị sửa số câu hoặc bị xóa thì bài làm đó được bỏ qua ở biểu đồ chuyên đề (dashboard có ghi chú số bài bị bỏ qua).
+
+
+---
+
+## 5. Ghi chú bản v4.0: gửi đề bằng link, nhận kết quả bằng tin nhắn
+**Giáo viên**
+1. Soạn đề → bấm **Lưu & Gửi link cho HS** (hoặc **Gửi link** trong kho đề) → bấm **Chia sẻ** để mở Zalo/Messenger, hoặc **Sao chép tin nhắn** rồi dán vào nhóm lớp.
+2. Lần đầu: mở mục **Địa chỉ web lớp học** và nhập địa chỉ web đã đưa lên mạng (GitHub Pages, Netlify, Cloudflare Pages...). Nếu đang mở web trên máy cá nhân (localhost) thì học sinh không mở được link.
+3. Khi học sinh gửi kết quả: vào **Kết quả → Dán kết quả từ tin nhắn**, sao chép các tin nhắn học sinh gửi (dán nhiều tin một lúc được) rồi bấm **Nhập kết quả**. Bài trùng tự bỏ qua; mã bị cắt/thiếu ký tự được báo lỗi.
+
+**Học sinh**
+1. Bấm link giáo viên gửi → màn hình "Đã nhận đề" → nhập Mã HS (một lần) → **Làm bài ngay**.
+2. Làm xong bấm **Gửi cho thầy/cô** → chọn Zalo/Messenger → gửi. Nếu máy không có khung chia sẻ, tin nhắn được sao chép để dán vào.
+3. Lưu ý: link mở trong Zalo/Messenger sẽ chạy trong trình duyệt riêng của app đó; app có cảnh báo và gợi ý mở bằng Safari/Chrome. Luôn bấm **Gửi cho thầy/cô** ngay sau khi làm xong.
+
+**Kỹ thuật**
+- Đề được nén vào phần `#t=...` của link (không gửi lên máy chủ nào). Kết quả là chuỗi `SQR1.<dữ liệu nén>.<mã kiểm tra>`.
+- Link/tin nhắn dài: đề 15 đến 20 câu nhiều công thức có thể dài 3 đến 5 nghìn ký tự. Messenger nhận được; Zalo có thể giới hạn độ dài tin nhắn. Trang Soạn đề hiển thị số ký tự và cảnh báo; luôn còn nút **Tải file** và **Nhập file đề** làm phương án dự phòng.
+- Gửi file (.json) vẫn dùng được như trước.

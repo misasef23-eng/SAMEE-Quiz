@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.9" />
+  <link rel="stylesheet" href="./css/style.css?v=4.0" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -34,6 +34,12 @@
           </p>
         </section>
 
+        <!-- Cảnh báo khi mở trong trình duyệt của Zalo / Messenger -->
+        <div id="inapp-warning" class="inapp-warning hidden" role="alert"></div>
+
+        <!-- Đề vừa nhận qua link -->
+        <div id="incoming-test" class="card incoming-card hidden"></div>
+
         <!-- Thanh thông tin học sinh -->
         <div class="card">
           <div class="student-bar">
@@ -46,7 +52,7 @@
               <input id="student-name" placeholder="Ví dụ: Lê Ngân Anh" />
             </div>
             <div class="student-bar-actions">
-              <button id="share-btn" type="button" class="outline-primary">Chia sẻ kết quả</button>
+              <button id="share-btn" type="button" class="outline-primary">Gửi kết quả cho thầy/cô</button>
               <button id="export-btn" type="button" class="secondary" title="Tải file kết quả (.json)">Tải (.json)</button>
             </div>
           </div>
@@ -55,6 +61,7 @@
             <span class="muted" style="font-size: 12.5px;">Hệ thống tự động ghi nhận kết quả bài làm theo Mã HS</span>
           </div>
           <div id="export-reminder" class="export-reminder hidden" role="status"></div>
+          <div id="send-status" class="send-status hidden" role="status"></div>
         </div>
 
         <!-- Kho đề phân tầng: Khối -> Môn -> Chương -> Thẻ đề -->
@@ -66,8 +73,14 @@
                 <input id="test-search" type="search" placeholder="Tìm buổi học, chương..." />
               </div>
               <input type="file" id="import-quiz-input" accept=".json,application/json,text/plain" multiple hidden />
-              <button id="import-quiz-btn" type="button" class="outline-primary btn-sm">+ Nhập đề từ GV</button>
+              <button id="paste-link-btn" type="button" class="outline-primary btn-sm">Dán link đề</button>
+              <button id="import-quiz-btn" type="button" class="secondary btn-sm">Nhập file đề</button>
             </div>
+          </div>
+
+          <div id="paste-link-row" class="paste-link-row hidden">
+            <input id="paste-link-input" placeholder="Dán link hoặc mã đề thầy/cô gửi vào đây..." autocomplete="off" />
+            <button id="paste-link-go" type="button" class="btn-sm">Nhận đề</button>
           </div>
 
           <div class="subject-pills" id="subject-pills" role="tablist" aria-label="Chọn môn học"></div>
@@ -112,6 +125,6 @@
 
   <div id="site-footer"></div>
 
-  <script type="module" src="./js/quiz.js?v=3.9"></script>
+  <script type="module" src="./js/quiz.js?v=4.0"></script>
 </body>
 </html>

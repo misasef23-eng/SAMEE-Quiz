@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.9" />
+  <link rel="stylesheet" href="./css/style.css?v=4.0" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -39,7 +39,8 @@
 
             <!-- Nút dành riêng cho Giáo viên -->
             <input type="file" id="import-input" accept=".json,application/json,text/plain" multiple hidden />
-            <button id="import-btn" type="button" class="outline-primary teacher-only">Nhập dữ liệu HS</button>
+            <button id="paste-btn" type="button" class="teacher-only">Dán kết quả từ tin nhắn</button>
+            <button id="import-btn" type="button" class="outline-primary teacher-only">Nhập file (.json)</button>
             <button id="backup-btn" type="button" class="secondary teacher-only">Sao lưu (.json)</button>
             <button id="clear-btn" type="button" class="danger teacher-only">Xóa hết</button>
             <button id="print-btn" type="button" class="teacher-only">Xuất PDF</button>
@@ -221,6 +222,25 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dashboard.js?v=3.9"></script>
+  <!-- Dán tin nhắn học sinh gửi để nhập kết quả -->
+  <div id="paste-modal" class="modal-backdrop hidden no-print">
+    <div class="modal" style="max-width: 560px;">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h3 style="margin: 0;">Dán kết quả học sinh gửi</h3>
+        <button id="paste-close" type="button" class="secondary btn-sm">Đóng</button>
+      </div>
+      <div class="muted" style="font-size: 13.5px; margin-bottom: 10px;">
+        Sao chép các tin nhắn học sinh gửi trong Zalo/Messenger (có thể dán nhiều tin một lúc) rồi dán vào ô dưới. Máy sẽ tự tìm các "Mã kết quả" và bỏ qua bài trùng.
+      </div>
+      <textarea id="paste-text" rows="9" placeholder="Dán tin nhắn vào đây..." style="width:100%;"></textarea>
+      <div class="row" style="margin-top: 10px;">
+        <button id="paste-go" type="button">Nhập kết quả</button>
+        <button id="paste-clipboard" type="button" class="outline-primary">Lấy từ bộ nhớ tạm</button>
+      </div>
+      <div id="paste-result" class="send-status hidden" role="status"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/dashboard.js?v=4.0"></script>
 </body>
 </html>

@@ -1287,3 +1287,67 @@ body.keypad-open {
   .student-summary { break-inside: avoid; page-break-inside: avoid; }
   .chart-note { font-size: 10.5px; }
 }
+
+/* ===== v4.0: gửi link đề, nhận đề, gửi kết quả bằng tin nhắn ===== */
+.link-panel {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border-strong, #d9d2cb);
+  border-radius: 12px;
+  background: #fbf9f7;
+}
+.link-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.link-text { width: 100%; font-size: 12.5px; line-height: 1.5; word-break: break-all; resize: vertical; }
+.link-warn {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff7e8;
+  border: 1px solid #f1d49b;
+  color: #7a5200;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.link-warn div + div { margin-top: 6px; }
+.class-url-box { margin-top: 14px; font-size: 14px; }
+.class-url-box summary { cursor: pointer; font-weight: 600; }
+
+.send-status {
+  margin-top: 10px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: #eef7f0;
+  border: 1px solid #bfdcc6;
+  color: #1f5d33;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.inapp-warning {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff3e0;
+  border: 1px solid #f1c98b;
+  color: #6b4300;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.incoming-card { border: 2px solid var(--primary, #a23c3e); }
+.incoming-title { font-size: 13px; font-weight: 700; color: var(--primary, #a23c3e); letter-spacing: .02em; }
+
+.paste-link-row { display: flex; gap: 8px; margin: 10px 0; }
+.paste-link-row input { flex: 1; }
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted, #6b6560);
+  text-decoration: underline;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: none;
+  min-height: 0;
+}

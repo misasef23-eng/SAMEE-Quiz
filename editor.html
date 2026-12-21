@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=3.9" />
+  <link rel="stylesheet" href="./css/style.css?v=4.0" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -43,7 +43,7 @@
           <div class="page-title-bar" style="margin-bottom: 14px;">
             <div>
               <h1>Quản lý kho đề</h1>
-              <div class="muted" style="font-size: 13.5px;">Lưu đề trực tiếp trên máy và chia sẻ file qua Zalo / Messenger cho học sinh nhập vào làm bài</div>
+              <div class="muted" style="font-size: 13.5px;">Lưu đề trên máy, bấm <strong>Gửi link</strong> rồi dán vào nhóm Zalo / Messenger — học sinh chỉ cần bấm vào link để làm bài</div>
             </div>
             <div class="row">
               <input type="file" id="import-bank-file" accept=".json,application/json,text/plain" multiple hidden />
@@ -54,6 +54,36 @@
           </div>
 
           <div id="saved-tests-list"></div>
+
+          <!-- Bảng link gửi học sinh -->
+          <div id="link-panel" class="link-panel hidden">
+            <div class="link-panel-head">
+              <strong id="link-panel-title">Link gửi học sinh</strong>
+              <span id="link-panel-size" class="badge"></span>
+            </div>
+            <div id="link-panel-warn" class="link-warn hidden"></div>
+            <textarea id="link-panel-text" class="link-text" readonly rows="6"></textarea>
+            <div class="row" style="margin-top: 10px;">
+              <button id="link-share-btn" type="button">Chia sẻ (Zalo / Messenger)</button>
+              <button id="link-copy-btn" type="button" class="outline-primary">Sao chép tin nhắn</button>
+              <button id="link-close-btn" type="button" class="secondary">Đóng</button>
+            </div>
+            <div id="link-panel-status" class="send-status hidden" role="status"></div>
+          </div>
+
+          <!-- Địa chỉ web của lớp -->
+          <details id="class-url-box" class="class-url-box">
+            <summary>Địa chỉ web lớp học (cài một lần để link gửi học sinh mở được)</summary>
+            <div class="muted" style="font-size: 13px; margin: 8px 0;">
+              Nhập địa chỉ nơi bạn đã đưa web này lên mạng (ví dụ GitHub Pages, Netlify, Cloudflare Pages).
+              Nếu bạn đang mở web ngay trên máy (localhost) thì học sinh không thể mở link, nên bước này là bắt buộc.
+            </div>
+            <div class="row">
+              <input id="class-url-input" placeholder="https://ten-ban.github.io/samee-quiz/" style="flex: 1; min-width: 220px;" />
+              <button id="class-url-save" type="button" class="btn-sm">Lưu địa chỉ</button>
+            </div>
+            <div id="class-url-status" class="muted" style="font-size: 13px; margin-top: 6px;"></div>
+          </details>
         </div>
 
         <!-- PHẦN 2: THÔNG TIN CHUNG CỦA ĐỀ -->
@@ -65,7 +95,7 @@
             </div>
             <div class="row">
               <button id="save-test-top-btn" type="button" class="outline-primary btn-sm">Lưu vào kho đề</button>
-              <button id="save-share-top-btn" type="button" class="btn-sm">Lưu &amp; Chia sẻ (Zalo / Mess)</button>
+              <button id="save-share-top-btn" type="button" class="btn-sm">Lưu &amp; Gửi link cho HS</button>
             </div>
           </div>
 
@@ -134,7 +164,7 @@
             <button id="add-question-bottom-btn" type="button" class="secondary">+ Thêm câu hỏi</button>
             <div class="row">
               <button id="save-test-btn" type="button" class="outline-primary">Lưu vào kho đề</button>
-              <button id="save-share-btn" type="button">Lưu &amp; Chia sẻ cho HS (Zalo / Mess)</button>
+              <button id="save-share-btn" type="button">Lưu &amp; Gửi link cho HS</button>
             </div>
           </div>
         </div>
@@ -192,6 +222,6 @@
 
   <div id="site-footer"></div>
 
-  <script type="module" src="./js/editor.js?v=3.9"></script>
+  <script type="module" src="./js/editor.js?v=4.0"></script>
 </body>
 </html>

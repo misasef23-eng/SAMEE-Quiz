@@ -5,7 +5,7 @@ const LOCAL_KEY = 'samee_quiz_submissions_v1';
 const PROFILE_KEY = 'samee_quiz_student_profile_v1';
 const ROLE_KEY = 'samee_quiz_role_v1';
 const CUSTOM_TESTS_KEY = 'samee_quiz_custom_tests_v1';
-const EXPORT_KEY = 'samee_quiz_last_export_v1';
+const SENT_KEY = 'samee_quiz_sent_v2';
 
 // ===== VAI TRÒ (HỌC SINH / GIÁO VIÊN) =====
 export function getUserRole() {
@@ -131,7 +131,7 @@ export function upsertCustomTest(rawTest) {
   if (idx >= 0) {
     current[idx] = normalized;
   } else {
-    current.unshift(normalized);
+    current.push(normalized);
   }
   saveCustomTests(current);
   return normalized;
@@ -168,7 +168,7 @@ export function importCustomTestsFromJson(parsed) {
       current[idx] = normalized;
       updated += 1;
     } else {
-      current.unshift(normalized);
+      current.push(normalized);
       added += 1;
     }
     imported.push(normalized);
@@ -271,35 +271,45 @@ export async function fetchAllResults() {
   return json.ok ? json.data : [];
 }
 
-// ===== THEO DÕI LẦN XUẤT/GỬI FILE GẦN NHẤT (để nhắc học sinh gửi kết quả & sao lưu) =====
-function readExportMap() {
+// ===== THEO DÕI BÀI NÀO ĐÃ GỬI CHO GIÁO VIÊN (để nhắc & để gửi đúng phần chưa gửi) =====
+function readSent() {
   try {
-    const m = JSON.parse(localStorage.getItem(EXPORT_KEY) || '{}');
+    const m = JSON.parse(localStorage.getItem(SENT_KEY) || '{}');
     return m && typeof m === 'object' ? m : {};
   } catch {
     return {};
   }
 }
 
-function markExported(studentId) {
-  const map = readExportMap();
-  map[studentId ? normalizeStudentId(studentId) : '*'] = new Date().toISOString();
+export function markRowsSent(rows) {
+  const map = readSent();
+  const now = new Date().toISOString();
+  rows.forEach((r) => {
+    map[getRowKey(r)] = now;
+  });
   try {
-    localStorage.setItem(EXPORT_KEY, JSON.stringify(map));
+    localStorage.setItem(SENT_KEY, JSON.stringify(map));
   } catch {
     // Bỏ qua lỗi dung lượng
   }
 }
 
+// Các bài chưa gửi, cũ nhất xếp trước
+export function getPendingRows(studentId = '') {
+  const sid = normalizeStudentId(studentId);
+  const sent = readSent();
+  return getLocalResults()
+    .filter((r) => (!sid || r.studentId === sid) && !sent[getRowKey(r)])
+    .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+}
+
 export function getExportStatus(studentId = '') {
   const sid = normalizeStudentId(studentId);
-  const mine = getLocalResults().filter((r) => !sid || r.studentId === sid);
-  const map = readExportMap();
-  const stamps = [map['*'], sid ? map[sid] : null].filter(Boolean).map((x) => new Date(x).getTime());
-  const lastExportAt = stamps.length ? Math.max(...stamps) : null;
-  const pending = mine.filter((r) => lastExportAt === null || new Date(r.timestamp).getTime() > lastExportAt).length;
-  const daysSince = lastExportAt === null ? null : Math.floor((Date.now() - lastExportAt) / 86400000);
-  return { total: mine.length, pending, lastExportAt, daysSince };
+  const total = getLocalResults().filter((r) => !sid || r.studentId === sid).length;
+  const pendingRows = getPendingRows(sid);
+  const oldest = pendingRows.length ? new Date(pendingRows[0].timestamp).getTime() : null;
+  const oldestPendingDays = oldest === null ? null : Math.floor((Date.now() - oldest) / 86400000);
+  return { total, pending: pendingRows.length, oldestPendingDays };
 }
 
 // Xin trình duyệt giữ dữ liệu bền (hạn chế bị xóa khi đầy bộ nhớ / dọn dẹp). Không đảm bảo 100%.
@@ -335,7 +345,7 @@ export function downloadLocalResults(studentId = '', isBackup = false) {
     return false;
   }
   const ok = downloadJsonFile(bundle.filename, bundle.data);
-  if (ok) markExported(isBackup ? '' : studentId);
+  if (ok) markRowsSent(bundle.data);
   return ok;
 }
 
@@ -346,7 +356,7 @@ export async function shareLocalResults(studentId = '', isBackup = false) {
     return { ok: false, reason: 'empty' };
   }
   const res = await shareJsonFile(bundle.filename, bundle.data);
-  if (res && res.ok) markExported(isBackup ? '' : studentId);
+  if (res && res.ok) markRowsSent(bundle.data);
   return res;
 }
 

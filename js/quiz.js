@@ -12,6 +12,10 @@ import {
   getUserRole
 } from './api.js';
 import { escapeHtml, normalizeStudentId } from './util.js';
+import { parseTestFromHash, parseTestFromText, detectInAppBrowser, copyText } from './share.js';
+import { selectRowsToSend, sendResultsText, describeSendResult } from './send.js';
+
+const INITIAL_HREF = location.href;
 import { CONFIG } from './config.js';
 import { initLayout } from './layout.js';
 
@@ -27,6 +31,13 @@ const importQuizInput = document.getElementById('import-quiz-input');
 const catalogContainer = document.getElementById('catalog-container');
 const localCountText = document.getElementById('local-count-text');
 const exportReminderEl = document.getElementById('export-reminder');
+const sendStatusEl = document.getElementById('send-status');
+const incomingEl = document.getElementById('incoming-test');
+const inappWarnEl = document.getElementById('inapp-warning');
+const pasteLinkBtn = document.getElementById('paste-link-btn');
+const pasteLinkRow = document.getElementById('paste-link-row');
+const pasteLinkInput = document.getElementById('paste-link-input');
+const pasteLinkGo = document.getElementById('paste-link-go');
 
 const setupWrapper = document.getElementById('setup-wrapper');
 const quizSection = document.getElementById('quiz-section');
@@ -88,13 +99,13 @@ function updateExportReminder() {
     return;
   }
   const st = getExportStatus(sid);
-  const shouldRemind = st.pending >= 3 || (st.pending >= 1 && (st.daysSince === null || st.daysSince >= 7));
+  const shouldRemind = st.pending >= 3 || (st.pending >= 1 && st.oldestPendingDays >= 1);
   if (!shouldRemind) {
     exportReminderEl.classList.add('hidden');
     return;
   }
   exportReminderEl.textContent =
-    `Bạn có ${st.pending} bài chưa gửi cho giáo viên. Bấm "Chia sẻ kết quả" để gửi — cũng là bản sao lưu phòng khi dữ liệu trên máy bị xóa.`;
+    `Bạn có ${st.pending} bài chưa gửi cho giáo viên. Bấm "Gửi kết quả cho thầy/cô" để gửi — cũng là bản sao lưu phòng khi dữ liệu trên máy bị xóa.`;
   exportReminderEl.classList.remove('hidden');
 }
 
@@ -217,6 +228,9 @@ function renderCatalog() {
         chapterTagHtml = `<span class="subj-tag subj-grade">Lớp ${escapeHtml(g.grade)}</span>`;
       }
 
+      g.items.sort((a, b) =>
+        String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
+      );
       const rowsHtml = g.items
         .map((t) => {
           const prev = attemptMap.get(t.testId);
@@ -461,17 +475,25 @@ async function handleSubmit() {
 
       ${detailsHtml.join('')}
 
-      ${getUserRole() === 'teacher' ? '' : `<div class="export-reminder" style="margin-top:16px;">Nhớ bấm <strong>"Chia sẻ kết quả"</strong> để gửi bài làm cho giáo viên${getExportStatus(studentId).pending > 1 ? ` (đang có ${getExportStatus(studentId).pending} bài chưa gửi)` : ''}.</div>`}
+      ${getUserRole() === 'teacher' ? '' : `<div class="export-reminder" style="margin-top:16px;">Bấm <strong>"Gửi cho thầy/cô"</strong> để gửi kết quả qua Zalo / Messenger${getExportStatus(studentId).pending > 1 ? ` (đang có ${getExportStatus(studentId).pending} bài chưa gửi)` : ''}.</div>`}
       <div class="row" style="margin-top: 12px;">
-        <button id="result-share-btn" type="button">Chia sẻ kết quả</button>
-        <button id="result-export-btn" type="button" class="outline-primary">Tải file (.json)</button>
+        <button id="result-share-btn" type="button">Gửi cho thầy/cô</button>
+        <button id="result-copy-btn" type="button" class="outline-primary">Sao chép tin nhắn</button>
         <button id="back-catalog-btn" type="button" class="secondary">Quay lại kho đề</button>
       </div>
+      <div id="result-send-status" class="send-status hidden" role="status"></div>
+      <div style="margin-top:10px;"><button id="result-export-btn" type="button" class="link-btn">Hoặc tải file kết quả (.json)</button></div>
     `;
-    document.getElementById('result-share-btn').addEventListener('click', async () => {
-      await shareLocalResults(studentId);
+    const resultStatusEl = document.getElementById('result-send-status');
+    const doSend = async (mode) => {
+      const sel = selectRowsToSend(studentId, { resendIfNone: true });
+      const res = await sendResultsText(sel.rows, mode);
+      resultStatusEl.textContent = describeSendResult(res, sel.remaining);
+      resultStatusEl.classList.remove('hidden');
       updateLocalCounter();
-    });
+    };
+    document.getElementById('result-share-btn').addEventListener('click', () => doSend('share'));
+    document.getElementById('result-copy-btn').addEventListener('click', () => doSend('copy'));
     document.getElementById('result-export-btn').addEventListener('click', () => {
       downloadLocalResults(studentId);
       updateLocalCounter();
@@ -503,7 +525,24 @@ cancelBtn.addEventListener('click', () => {
 
 document.getElementById('share-btn').addEventListener('click', async () => {
   const sid = getStudentId();
-  await shareLocalResults(sid);
+  if (!sid) {
+    studentIdInput.classList.add('input-alert');
+    studentIdInput.focus();
+    alert('Vui lòng nhập Mã số học sinh trước khi gửi kết quả.');
+    return;
+  }
+  let sel = selectRowsToSend(sid);
+  if (!sel.rows.length) {
+    if (!getLocalResults().some((r) => r.studentId === sid)) {
+      alert('Bạn chưa có bài làm nào để gửi.');
+      return;
+    }
+    if (!confirm('Bạn đã gửi hết các bài rồi. Gửi lại vài bài gần nhất cho chắc?')) return;
+    sel = selectRowsToSend(sid, { resendIfNone: true });
+  }
+  const res = await sendResultsText(sel.rows, 'share');
+  sendStatusEl.textContent = describeSendResult(res, sel.remaining);
+  sendStatusEl.classList.remove('hidden');
   updateLocalCounter();
 });
 
@@ -604,6 +643,104 @@ if (importQuizBtn && importQuizInput) {
   });
 }
 
+function showIncomingCard(test, isNew) {
+  const sid = getStudentId();
+  const prev = getLatestAttemptMap(sid).get(test.testId);
+  const meta = [`${escapeHtml(test.subject)} ${escapeHtml(test.grade)}`, `${test.questions.length} câu`, `${test.timeLimitMinutes} phút`].join(' · ');
+  const prevHtml = prev
+    ? `<div class="muted" style="margin-top:4px;">Bạn đã làm đề này: ${Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0'}/10. Có thể làm lại.</div>`
+    : '';
+  incomingEl.innerHTML = `
+    <div class="incoming-title">📩 ${isNew ? 'Đã nhận đề từ giáo viên' : 'Đề đã có sẵn trong máy'}</div>
+    <div style="font-size:17px; font-weight:700; margin-top:4px;">${escapeHtml(test.title)}</div>
+    <div class="muted">${meta}</div>
+    ${prevHtml}
+    ${sid ? '' : '<div class="muted" style="margin-top:6px;">Hãy nhập <strong>Mã số học sinh</strong> ở khung bên dưới trước khi bắt đầu.</div>'}
+    <div class="row" style="margin-top:12px;">
+      <button id="incoming-start" type="button">Làm bài ngay →</button>
+      <button id="incoming-later" type="button" class="secondary">Để sau</button>
+    </div>`;
+  incomingEl.classList.remove('hidden');
+  document.getElementById('incoming-start').addEventListener('click', () => {
+    if (!getStudentId()) {
+      studentIdInput.classList.add('input-alert');
+      studentIdInput.focus();
+      studentIdInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    incomingEl.classList.add('hidden');
+    startQuiz(test);
+  });
+  document.getElementById('incoming-later').addEventListener('click', () => incomingEl.classList.add('hidden'));
+  incomingEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function receiveTest(rawTest) {
+  const { added, imported } = importCustomTestsFromJson(rawTest);
+  if (!imported.length) throw new Error('Đề không hợp lệ.');
+  rebuildCombinedTestList();
+  const t = imported[0];
+  selectedGrade = String(t.grade || '12');
+  selectedSubject = t.subject || 'Toán';
+  renderGradeTabs();
+  renderSubjectPills();
+  renderCatalog();
+  showIncomingCard(t, added > 0);
+}
+
+async function handleIncomingLink() {
+  if (!/^#t=/.test(location.hash)) return;
+  try {
+    const test = await parseTestFromHash(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);
+    receiveTest(test);
+  } catch (err) {
+    history.replaceState(null, '', location.pathname + location.search);
+    incomingEl.innerHTML = `<div class="incoming-title">Không mở được đề</div><div class="muted" style="margin-top:4px;">${escapeHtml(err.message || 'Link bị thiếu hoặc sai. Hãy nhờ thầy/cô gửi lại link.')}</div>`;
+    incomingEl.classList.remove('hidden');
+  }
+}
+
+function initInAppWarning() {
+  const app = detectInAppBrowser();
+  if (!app || sessionStorage.getItem('samee_inapp_dismissed') === '1') return;
+  inappWarnEl.innerHTML = `
+    <strong>Bạn đang mở bằng trình duyệt của ${escapeHtml(app)}.</strong>
+    Dữ liệu bài làm có thể không giữ lại khi bạn mở lại bằng cách khác. Để ổn định hơn, hãy mở bằng
+    <strong>Safari / Chrome</strong> (bấm dấu ⋯ → "Mở bằng trình duyệt"), hoặc sao chép link rồi dán vào Safari / Chrome.
+    Dù dùng cách nào, hãy bấm <strong>Gửi cho thầy/cô</strong> ngay sau khi làm xong.
+    <div class="row" style="margin-top:8px;">
+      <button id="inapp-copy" type="button" class="btn-sm outline-primary">Sao chép link</button>
+      <button id="inapp-ok" type="button" class="btn-sm secondary">Tôi hiểu, tiếp tục</button>
+    </div>`;
+  inappWarnEl.classList.remove('hidden');
+  document.getElementById('inapp-copy').addEventListener('click', async (e) => {
+    const ok = await copyText(INITIAL_HREF);
+    e.target.textContent = ok ? 'Đã sao chép link' : 'Không sao chép được';
+  });
+  document.getElementById('inapp-ok').addEventListener('click', () => {
+    sessionStorage.setItem('samee_inapp_dismissed', '1');
+    inappWarnEl.classList.add('hidden');
+  });
+}
+
+if (pasteLinkBtn) {
+  pasteLinkBtn.addEventListener('click', () => {
+    pasteLinkRow.classList.toggle('hidden');
+    if (!pasteLinkRow.classList.contains('hidden')) pasteLinkInput.focus();
+  });
+  pasteLinkGo.addEventListener('click', async () => {
+    try {
+      const test = await parseTestFromText(pasteLinkInput.value);
+      receiveTest(test);
+      pasteLinkInput.value = '';
+      pasteLinkRow.classList.add('hidden');
+    } catch (err) {
+      alert(err.message || 'Không đọc được link/mã đề này.');
+    }
+  });
+}
+
 async function init() {
   const saved = getSavedProfile();
   if (saved.studentId) studentIdInput.value = normalizeStudentId(saved.studentId);
@@ -627,6 +764,8 @@ async function init() {
   renderGradeTabs();
   renderSubjectPills();
   renderCatalog();
+  initInAppWarning();
+  await handleIncomingLink();
 }
 
 init();

@@ -4,10 +4,19 @@ import {
   upsertCustomTest,
   deleteCustomTest,
   importCustomTestsFromJson,
-  shareTestFile,
   downloadTestFile,
   shareAllCustomTests
 } from './api.js';
+import {
+  buildTestLink,
+  buildTestMessage,
+  shareText,
+  copyText,
+  getPublicBaseUrl,
+  getSavedPublicUrl,
+  savePublicUrl,
+  isLocalAddress
+} from './share.js';
 import { initLayout } from './layout.js';
 
 initLayout('editor');
@@ -221,7 +230,7 @@ function renderSavedTestsList() {
                 <div class="test-row-meta">${escapeHtml(metaParts.join(' · '))}</div>
               </div>
               <div class="saved-test-actions">
-                <button type="button" class="btn-sm share-saved-btn" data-id="${escapeHtml(t.testId)}">Chia sẻ</button>
+                <button type="button" class="btn-sm share-saved-btn" data-id="${escapeHtml(t.testId)}">Gửi link</button>
                 <button type="button" class="outline-primary btn-sm dl-saved-btn" data-id="${escapeHtml(t.testId)}">Tải file</button>
                 <button type="button" class="secondary btn-sm edit-saved-btn" data-id="${escapeHtml(t.testId)}">Sửa</button>
                 <button type="button" class="danger btn-sm del-saved-btn" data-id="${escapeHtml(t.testId)}">Xóa</button>
@@ -234,7 +243,7 @@ function renderSavedTestsList() {
   savedTestsListEl.querySelectorAll('.share-saved-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = getCustomTests().find((t) => t.testId === btn.dataset.id);
-      if (target) shareTestFile(target);
+      if (target) openLinkPanel(target);
     });
   });
 
@@ -609,6 +618,89 @@ function focusQuestionCard(idx) {
   if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+// ===== BẢNG LINK GỬI HỌC SINH =====
+const linkPanel = document.getElementById('link-panel');
+const linkPanelTitle = document.getElementById('link-panel-title');
+const linkPanelSize = document.getElementById('link-panel-size');
+const linkPanelWarn = document.getElementById('link-panel-warn');
+const linkPanelText = document.getElementById('link-panel-text');
+const linkPanelStatus = document.getElementById('link-panel-status');
+const classUrlBox = document.getElementById('class-url-box');
+const classUrlInput = document.getElementById('class-url-input');
+const classUrlSave = document.getElementById('class-url-save');
+const classUrlStatus = document.getElementById('class-url-status');
+
+const SAFE_LINK_LENGTH = 1800;
+
+function setLinkStatus(msg) {
+  linkPanelStatus.textContent = msg;
+  linkPanelStatus.classList.toggle('hidden', !msg);
+}
+
+async function openLinkPanel(test) {
+  setLinkStatus('');
+  const { link, reliable } = await buildTestLink(test);
+  const message = buildTestMessage(test, link);
+  linkPanelTitle.textContent = `Link gửi học sinh: ${test.title}`;
+  linkPanelText.value = message;
+
+  const len = message.length;
+  linkPanelSize.textContent = `${len.toLocaleString('vi-VN')} ký tự`;
+  const warns = [];
+  if (!reliable) {
+    warns.push('Bạn đang mở web trên máy cá nhân nên học sinh sẽ KHÔNG mở được link này. Hãy cài "Địa chỉ web lớp học" ở dưới (bắt buộc) rồi bấm Gửi link lại.');
+    classUrlBox.open = true;
+  }
+  if (len > SAFE_LINK_LENGTH) {
+    warns.push(`Link khá dài (${len.toLocaleString('vi-VN')} ký tự). Messenger gửi được, nhưng một số app (như Zalo) có thể giới hạn độ dài tin nhắn. Hãy gửi thử cho chính bạn trước. Nếu lỗi: chia đề thành 2 buổi ngắn hơn, hoặc dùng nút "Tải file".`);
+  }
+  linkPanelWarn.innerHTML = warns.map((w) => `<div>${escapeHtml(w)}</div>`).join('');
+  linkPanelWarn.classList.toggle('hidden', !warns.length);
+
+  linkPanel.classList.remove('hidden');
+  linkPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+document.getElementById('link-share-btn').addEventListener('click', async () => {
+  const res = await shareText(linkPanelText.value, 'Bài kiểm tra');
+  if (res.ok) {
+    setLinkStatus(res.method === 'copy'
+      ? 'Đã sao chép tin nhắn. Mở Zalo/Messenger, dán vào nhóm lớp rồi bấm gửi.'
+      : 'Đã mở khung chia sẻ. Chọn nhóm lớp rồi bấm gửi.');
+  } else if (res.reason !== 'cancelled') {
+    setLinkStatus('Chưa chia sẻ được. Hãy bấm "Sao chép tin nhắn" rồi dán vào Zalo/Messenger.');
+  }
+});
+
+document.getElementById('link-copy-btn').addEventListener('click', async () => {
+  const ok = await copyText(linkPanelText.value);
+  setLinkStatus(ok ? 'Đã sao chép. Mở Zalo/Messenger và dán vào nhóm lớp.' : 'Không sao chép được. Hãy bôi đen ô tin nhắn rồi sao chép thủ công.');
+});
+
+document.getElementById('link-close-btn').addEventListener('click', () => linkPanel.classList.add('hidden'));
+
+function refreshClassUrlUI() {
+  const saved = getSavedPublicUrl();
+  classUrlInput.value = saved;
+  const base = getPublicBaseUrl();
+  if (saved) {
+    classUrlStatus.textContent = `Đang dùng: ${saved}`;
+  } else if (isLocalAddress()) {
+    classUrlStatus.textContent = 'Chưa cài địa chỉ web. Bạn đang mở trên máy cá nhân nên link sẽ chưa dùng được cho học sinh.';
+    classUrlBox.open = true;
+  } else {
+    classUrlStatus.textContent = `Đang tự dùng địa chỉ hiện tại: ${base.url}`;
+  }
+}
+
+classUrlSave.addEventListener('click', () => {
+  const norm = savePublicUrl(classUrlInput.value);
+  refreshClassUrlUI();
+  if (norm) classUrlStatus.textContent = `Đã lưu. Link gửi học sinh sẽ bắt đầu bằng: ${norm}`;
+});
+
+refreshClassUrlUI();
+
 function saveCurrentTest(alsoShare = false) {
   if (!validateBeforeSave()) return;
   const saved = upsertCustomTest(buildCurrentTestObject());
@@ -622,9 +714,9 @@ function saveCurrentTest(alsoShare = false) {
   saveDraft();
 
   if (alsoShare) {
-    shareTestFile(saved);
+    openLinkPanel(saved);
   } else {
-    alert(`Đã lưu "${saved.title}" vào kho đề! Bạn có thể bấm "Chia sẻ" ở danh sách phía trên để gửi cho học sinh qua Zalo / Messenger.`);
+    alert(`Đã lưu "${saved.title}" vào kho đề! Bấm "Gửi link" ở danh sách phía trên để gửi cho học sinh qua Zalo / Messenger.`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
