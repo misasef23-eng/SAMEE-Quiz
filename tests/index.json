@@ -647,5 +647,60 @@
     "questionsCount": 36,
     "timeLimitMinutes": 45,
     "file": "./tests/lop-11/sinh/chuong-2-buoi-05.json"
+  },
+  {
+    "testId": "SINH11-C3-B01",
+    "grade": "11",
+    "subject": "Sinh",
+    "chapter": "Chương 3: Sinh trưởng và phát triển ở sinh vật",
+    "title": "Bài 19: Khái quát về sinh trưởng và phát triển ở sinh vật",
+    "date": "2026-12-21",
+    "questionsCount": 18,
+    "timeLimitMinutes": 22,
+    "file": "./tests/lop-11/sinh/chuong-3-buoi-01.json"
+  },
+  {
+    "testId": "SINH11-C3-B02",
+    "grade": "11",
+    "subject": "Sinh",
+    "chapter": "Chương 3: Sinh trưởng và phát triển ở sinh vật",
+    "title": "Bài 20: Sinh trưởng và phát triển ở thực vật",
+    "date": "2026-12-21",
+    "questionsCount": 55,
+    "timeLimitMinutes": 69,
+    "file": "./tests/lop-11/sinh/chuong-3-buoi-02.json"
+  },
+  {
+    "testId": "SINH11-C3-B03",
+    "grade": "11",
+    "subject": "Sinh",
+    "chapter": "Chương 3: Sinh trưởng và phát triển ở sinh vật",
+    "title": "Bài 21: Thực hành sinh trưởng và phát triển ở thực vật",
+    "date": "2026-12-21",
+    "questionsCount": 12,
+    "timeLimitMinutes": 15,
+    "file": "./tests/lop-11/sinh/chuong-3-buoi-03.json"
+  },
+  {
+    "testId": "SINH11-C3-B04",
+    "grade": "11",
+    "subject": "Sinh",
+    "chapter": "Chương 3: Sinh trưởng và phát triển ở sinh vật",
+    "title": "Bài 22: Sinh trưởng và phát triển ở động vật",
+    "date": "2026-12-21",
+    "questionsCount": 46,
+    "timeLimitMinutes": 58,
+    "file": "./tests/lop-11/sinh/chuong-3-buoi-04.json"
+  },
+  {
+    "testId": "SINH11-C3-B05",
+    "grade": "11",
+    "subject": "Sinh",
+    "chapter": "Chương 3: Sinh trưởng và phát triển ở sinh vật",
+    "title": "Bài 23: Thực hành sinh trưởng và phát triển ở động vật",
+    "date": "2026-12-21",
+    "questionsCount": 8,
+    "timeLimitMinutes": 10,
+    "file": "./tests/lop-11/sinh/chuong-3-buoi-05.json"
   }
 ]
