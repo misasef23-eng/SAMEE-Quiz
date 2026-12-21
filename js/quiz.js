@@ -9,7 +9,11 @@ import {
   importCustomTestsFromJson,
   getExportStatus,
   requestPersistentStorage,
-  getUserRole
+  getUserRole,
+  getQuizDrafts,
+  getQuizDraft,
+  saveQuizDraft,
+  clearQuizDraft
 } from './api.js';
 import { escapeHtml, normalizeStudentId } from './util.js';
 import { parseTestFromHash, parseTestFromText, detectInAppBrowser, copyText } from './share.js';
@@ -44,6 +48,8 @@ const quizSection = document.getElementById('quiz-section');
 const quizForm = document.getElementById('quiz-form');
 const submitBtn = document.getElementById('submit-btn');
 const cancelBtn = document.getElementById('cancel-btn');
+const resetDraftBtn = document.getElementById('reset-draft-btn');
+const jumpUnansweredBtn = document.getElementById('jump-unanswered-btn');
 const resultSection = document.getElementById('result-section');
 
 let builtinTestList = [];
@@ -53,6 +59,9 @@ let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Toán';
 let searchQuery = '';
 let currentTest = null;
 let timerInterval = null;
+let remainingSeconds = null;
+let isOvertime = false;
+let ticksSinceSave = 0;
 
 function getStudentId() {
   return normalizeStudentId(studentIdInput.value);
@@ -231,13 +240,21 @@ function renderCatalog() {
       g.items.sort((a, b) =>
         String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
       );
+      const draftsMap = getQuizDrafts(getStudentId());
       const rowsHtml = g.items
         .map((t) => {
           const prev = attemptMap.get(t.testId);
+          const draft = draftsMap[t.testId];
+          const draftAnswered = draft && draft.answers ? Object.keys(draft.answers).length : 0;
           let statusHtml = '';
           let btnText = 'Làm bài →';
           let btnClass = 'btn-sm start-test-btn';
-          if (prev) {
+          if (draft && draftAnswered > 0) {
+            const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
+            statusHtml = `<span class="status-pill status-draft">Đang làm dở · ${draftAnswered}${totalLabel} câu</span>`;
+            btnText = 'Làm tiếp →';
+            btnClass = 'btn-sm start-test-btn';
+          } else if (prev) {
             const s10 = Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0';
             statusHtml = `<span class="status-pill status-done">Đã làm · ${s10}/10</span>`;
             btnText = 'Làm lại →';
@@ -313,39 +330,123 @@ function gradeQuestion(q, formData) {
   return { isCorrect: false, value: null };
 }
 
+function collectCurrentAnswers() {
+  if (!currentTest) return {};
+  const formData = new FormData(quizForm);
+  const out = {};
+  currentTest.questions.forEach((q) => {
+    const raw = formData.get(`q_${q.id}`);
+    if (raw !== null) out[q.id] = Number(raw);
+  });
+  return out;
+}
+
+function isQuizActive() {
+  return Boolean(currentTest) && !quizSection.classList.contains('hidden');
+}
+
+function persistCurrentDraft() {
+  if (!isQuizActive()) return;
+  const studentId = getStudentId();
+  if (!studentId) return;
+  const answers = collectCurrentAnswers();
+  const hasAnyAnswer = Object.keys(answers).length > 0;
+  if (!hasAnyAnswer && !isOvertime) return;
+  saveQuizDraft(studentId, currentTest.testId, {
+    answers,
+    remainingSeconds,
+    overtime: isOvertime
+  });
+}
+
 function updateProgress() {
   if (!currentTest) return;
   const total = currentTest.questions.length;
-  const formData = new FormData(quizForm);
-  let answered = 0;
-  currentTest.questions.forEach((q) => {
-    if (formData.get(`q_${q.id}`) !== null) answered += 1;
-  });
+  const answers = collectCurrentAnswers();
+  const answered = Object.keys(answers).length;
   document.getElementById('progress-text').textContent = `${answered}/${total} câu`;
   document.getElementById('progress-fill').style.width = `${total ? (answered / total) * 100 : 0}%`;
+  if (jumpUnansweredBtn) {
+    const allDone = total > 0 && answered >= total;
+    jumpUnansweredBtn.disabled = allDone;
+    jumpUnansweredBtn.textContent = allDone ? 'Đã chọn hết ✓' : 'Tới câu chưa làm ↓';
+  }
 }
 
-function startTimer(minutes) {
-  clearInterval(timerInterval);
+function renderTimerDisplay() {
   const timerEl = document.getElementById('timer');
-  if (!minutes) {
+  const noticeEl = document.getElementById('timer-notice');
+  if (remainingSeconds === null) {
     timerEl.classList.add('hidden');
+    if (noticeEl) noticeEl.classList.add('hidden');
     return;
   }
   timerEl.classList.remove('hidden');
-  let seconds = minutes * 60;
-  const tick = () => {
-    const m = String(Math.floor(seconds / 60)).padStart(2, '0');
-    const s = String(seconds % 60).padStart(2, '0');
-    timerEl.textContent = `⏱ ${m}:${s}`;
-    if (seconds <= 0) {
+  const safeSec = Math.max(0, remainingSeconds);
+  const m = String(Math.floor(safeSec / 60)).padStart(2, '0');
+  const s = String(safeSec % 60).padStart(2, '0');
+  timerEl.textContent = `⏱ ${m}:${s}`;
+  if (isOvertime || safeSec <= 0) {
+    timerEl.classList.add('overtime');
+    if (noticeEl) noticeEl.classList.remove('hidden');
+  } else {
+    timerEl.classList.remove('overtime');
+    if (noticeEl) noticeEl.classList.add('hidden');
+  }
+}
+
+function resumeTimerLoop() {
+  clearInterval(timerInterval);
+  if (!isQuizActive() || remainingSeconds === null || isOvertime) return;
+  if (remainingSeconds <= 0) {
+    isOvertime = true;
+    renderTimerDisplay();
+    persistCurrentDraft();
+    return;
+  }
+  timerInterval = setInterval(() => {
+    if (document.hidden || !isQuizActive()) {
       clearInterval(timerInterval);
-      handleSubmit();
+      return;
     }
-    seconds -= 1;
-  };
-  tick();
-  timerInterval = setInterval(tick, 1000);
+    remainingSeconds -= 1;
+    if (remainingSeconds <= 0) {
+      remainingSeconds = 0;
+      isOvertime = true;
+      clearInterval(timerInterval);
+      renderTimerDisplay();
+      persistCurrentDraft();
+      return;
+    }
+    renderTimerDisplay();
+    ticksSinceSave += 1;
+    if (ticksSinceSave >= 5) {
+      ticksSinceSave = 0;
+      persistCurrentDraft();
+    }
+  }, 1000);
+}
+
+function startTimer(minutes, draft = null) {
+  clearInterval(timerInterval);
+  ticksSinceSave = 0;
+  if (!minutes) {
+    remainingSeconds = null;
+    isOvertime = false;
+    renderTimerDisplay();
+    return;
+  }
+  if (draft && typeof draft.remainingSeconds === 'number') {
+    remainingSeconds = Math.max(0, draft.remainingSeconds);
+    isOvertime = Boolean(draft.overtime) || remainingSeconds <= 0;
+  } else {
+    remainingSeconds = minutes * 60;
+    isOvertime = false;
+  }
+  renderTimerDisplay();
+  if (!isOvertime && !document.hidden) {
+    resumeTimerLoop();
+  }
 }
 
 async function startQuiz(testMeta) {
@@ -395,15 +496,26 @@ async function startQuiz(testMeta) {
     )
     .join('');
 
+  const draft = getQuizDraft(studentId, currentTest.testId);
+  if (draft && draft.answers) {
+    Object.entries(draft.answers).forEach(([qid, val]) => {
+      const radio = quizForm.querySelector(`input[name="q_${CSS.escape(qid)}"][value="${val}"]`);
+      if (radio) radio.checked = true;
+    });
+  }
+
   submitBtn.disabled = false;
-  document.getElementById('submit-status').textContent = 'Kiểm tra kỹ các câu trước khi nộp bài nhé.';
+  document.getElementById('submit-status').textContent =
+    draft && draft.answers && Object.keys(draft.answers).length
+      ? 'Đã khôi phục tiến trình làm bài trước đó — bạn làm tiếp nhé.'
+      : 'Tiến trình tự động lưu trên máy — có thể làm tiếp bất cứ lúc nào.';
   setupWrapper.classList.add('hidden');
   resultSection.classList.add('hidden');
   quizSection.classList.remove('hidden');
 
   updateProgress();
   renderMath(quizForm);
-  startTimer(currentTest.timeLimitMinutes);
+  startTimer(currentTest.timeLimitMinutes, draft);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -457,6 +569,7 @@ async function handleSubmit() {
 
   try {
     await submitResult(payload);
+    clearQuizDraft(studentId, currentTest.testId);
     requestPersistentStorage();
     quizSection.classList.add('hidden');
     resultSection.classList.remove('hidden');
@@ -513,14 +626,64 @@ async function handleSubmit() {
   }
 }
 
-quizForm.addEventListener('change', updateProgress);
+quizForm.addEventListener('change', () => {
+  updateProgress();
+  persistCurrentDraft();
+});
 submitBtn.addEventListener('click', handleSubmit);
 
 cancelBtn.addEventListener('click', () => {
-  if (!confirm('Thoát bài làm hiện tại? Kết quả chưa nộp sẽ không được lưu.')) return;
+  persistCurrentDraft();
   clearInterval(timerInterval);
   quizSection.classList.add('hidden');
   setupWrapper.classList.remove('hidden');
+  renderCatalog();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+if (resetDraftBtn) {
+  resetDraftBtn.addEventListener('click', () => {
+    if (!currentTest) return;
+    if (!confirm('Xóa các đáp án đang làm dở của đề này để làm lại từ đầu?')) return;
+    clearQuizDraft(getStudentId(), currentTest.testId);
+    quizForm.reset();
+    updateProgress();
+    startTimer(currentTest.timeLimitMinutes, null);
+    document.getElementById('submit-status').textContent = 'Đã đặt lại bài làm từ đầu.';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+if (jumpUnansweredBtn) {
+  jumpUnansweredBtn.addEventListener('click', () => {
+    if (!currentTest) return;
+    const answers = collectCurrentAnswers();
+    const firstMissing = currentTest.questions.find((q) => !(q.id in answers));
+    if (!firstMissing) return;
+    const card = quizForm.querySelector(`.question-card[data-qid="${CSS.escape(firstMissing.id)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('q-highlight');
+    void card.offsetWidth;
+    card.classList.add('q-highlight');
+  });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!isQuizActive()) return;
+  if (document.hidden) {
+    clearInterval(timerInterval);
+    persistCurrentDraft();
+  } else if (!isOvertime) {
+    resumeTimerLoop();
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  if (isQuizActive()) {
+    clearInterval(timerInterval);
+    persistCurrentDraft();
+  }
 });
 
 document.getElementById('share-btn').addEventListener('click', async () => {

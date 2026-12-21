@@ -472,6 +472,7 @@ button.btn-sm { padding: 6px 13px; font-size: 13px; border-radius: 8px; }
   font-variant-numeric: tabular-nums;
 }
 .status-done { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+.status-draft { background: #fff7e6; color: #8a5300; border: 1px solid #f0cf8c; }
 
 @media (max-width: 580px) {
   .tests-list { padding-left: 6px; }
@@ -509,6 +510,23 @@ button.btn-sm { padding: 6px 13px; font-size: 13px; border-radius: 8px; }
   border: 1px solid var(--primary-border);
   padding: 6px 12px;
   border-radius: 999px;
+}
+
+.timer-pill.overtime {
+  color: #8a5300;
+  background: #fff7e6;
+  border-color: #f0cf8c;
+}
+
+.timer-notice {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff7e6;
+  border: 1px solid #f0cf8c;
+  color: #7c4a03;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .progress-track {
@@ -1350,4 +1368,36 @@ body.keypad-open {
   cursor: pointer;
   box-shadow: none;
   min-height: 0;
+}
+
+/* ===== IN-PROGRESS DRAFT & JUMP TO UNANSWERED ===== */
+.jump-btn {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+.jump-btn:hover:not(:disabled) {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary-border);
+  transform: none;
+}
+.jump-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+  transform: none;
+}
+
+@keyframes qPulse {
+  0% { box-shadow: 0 0 0 0 rgba(162, 60, 62, 0.35); border-color: var(--primary); }
+  70% { box-shadow: 0 0 0 8px rgba(162, 60, 62, 0); border-color: var(--primary); }
+  100% { box-shadow: var(--shadow-sm); border-color: var(--border); }
+}
+.question-card.q-highlight {
+  animation: qPulse 1.1s ease;
 }

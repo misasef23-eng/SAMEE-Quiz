@@ -6,6 +6,7 @@ const PROFILE_KEY = 'samee_quiz_student_profile_v1';
 const ROLE_KEY = 'samee_quiz_role_v1';
 const CUSTOM_TESTS_KEY = 'samee_quiz_custom_tests_v1';
 const SENT_KEY = 'samee_quiz_sent_v2';
+const DRAFTS_KEY = 'samee_quiz_drafts_v1';
 
 // ===== VAI TRÒ (HỌC SINH / GIÁO VIÊN) =====
 export function getUserRole() {
@@ -390,4 +391,71 @@ export function deleteLocalResult(rowKey) {
 
 export function clearAllLocalResults() {
   localStorage.removeItem(LOCAL_KEY);
+}
+
+// ===== LƯU TIẾN TRÌNH LÀM BÀI DỞ (LOCALSTORAGE) =====
+function readAllDrafts() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}');
+    return obj && typeof obj === 'object' ? obj : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAllDrafts(map) {
+  try {
+    localStorage.setItem(DRAFTS_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function draftStorageKey(studentId, testId) {
+  return `${normalizeStudentId(studentId)}::${testId}`;
+}
+
+export function getQuizDrafts(studentId) {
+  const sid = normalizeStudentId(studentId);
+  if (!sid) return {};
+  const prefix = `${sid}::`;
+  const all = readAllDrafts();
+  const out = {};
+  Object.keys(all).forEach((k) => {
+    if (k.startsWith(prefix)) {
+      out[k.slice(prefix.length)] = all[k];
+    }
+  });
+  return out;
+}
+
+export function getQuizDraft(studentId, testId) {
+  const sid = normalizeStudentId(studentId);
+  if (!sid || !testId) return null;
+  const all = readAllDrafts();
+  return all[draftStorageKey(sid, testId)] || null;
+}
+
+export function saveQuizDraft(studentId, testId, draft) {
+  const sid = normalizeStudentId(studentId);
+  if (!sid || !testId) return;
+  const all = readAllDrafts();
+  all[draftStorageKey(sid, testId)] = {
+    answers: draft.answers || {},
+    remainingSeconds: draft.remainingSeconds ?? null,
+    overtime: Boolean(draft.overtime),
+    updatedAt: new Date().toISOString()
+  };
+  writeAllDrafts(all);
+}
+
+export function clearQuizDraft(studentId, testId) {
+  const sid = normalizeStudentId(studentId);
+  if (!sid || !testId) return;
+  const all = readAllDrafts();
+  const key = draftStorageKey(sid, testId);
+  if (key in all) {
+    delete all[key];
+    writeAllDrafts(all);
+  }
 }
