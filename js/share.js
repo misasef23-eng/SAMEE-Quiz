@@ -92,10 +92,9 @@ export async function buildTestLink(test) {
 }
 
 export function buildTestMessage(test, link) {
-  const mins = Number(test.timeLimitMinutes) || 15;
   return [
     `📝 Bài kiểm tra: ${test.title}`,
-    `${test.subject} ${test.grade} • ${test.questions.length} câu • ${mins} phút`,
+    `${test.subject} ${test.grade} • ${test.questions.length} câu`,
     '',
     'Bấm vào link để làm bài (nên mở bằng Safari/Chrome):',
     link

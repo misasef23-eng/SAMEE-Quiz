@@ -60,10 +60,6 @@ let testList = [];
 let selectedGrade = CONFIG.DEFAULT_GRADE || '12';
 let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Sinh';
 let currentTest = null;
-let timerInterval = null;
-let remainingSeconds = null;
-let isOvertime = false;
-let ticksSinceSave = 0;
 
 function getStudentId() {
   return normalizeStudentId(studentIdInput.value);
@@ -352,7 +348,6 @@ function renderCatalog() {
       .map((t) => {
         const metaParts = [
           t.questionsCount != null ? `${t.questionsCount} câu` : null,
-          t.timeLimitMinutes != null ? `${t.timeLimitMinutes} phút` : null,
           t.date ? `giao ngày ${formatShortDateVN(t.date)}` : null
         ].filter(Boolean);
         return `
@@ -508,11 +503,9 @@ function persistCurrentDraft() {
   if (!studentId) return;
   const answers = collectCurrentAnswers();
   const hasAnyAnswer = Object.keys(answers).length > 0;
-  if (!hasAnyAnswer && !isOvertime) return;
+  if (!hasAnyAnswer) return;
   saveQuizDraft(studentId, currentTest.testId, {
-    answers,
-    remainingSeconds,
-    overtime: isOvertime
+    answers
   });
 }
 
@@ -530,80 +523,24 @@ function updateProgress() {
   }
 }
 
-function renderTimerDisplay() {
-  const timerEl = document.getElementById('timer');
-  const noticeEl = document.getElementById('timer-notice');
-  if (remainingSeconds === null) {
-    timerEl.classList.add('hidden');
-    if (noticeEl) noticeEl.classList.add('hidden');
-    return;
-  }
-  timerEl.classList.remove('hidden');
-  const safeSec = Math.max(0, remainingSeconds);
-  const m = String(Math.floor(safeSec / 60)).padStart(2, '0');
-  const s = String(safeSec % 60).padStart(2, '0');
-  timerEl.textContent = `⏱ ${m}:${s}`;
-  if (isOvertime || safeSec <= 0) {
-    timerEl.classList.add('overtime');
-    if (noticeEl) noticeEl.classList.remove('hidden');
-  } else {
-    timerEl.classList.remove('overtime');
-    if (noticeEl) noticeEl.classList.add('hidden');
-  }
-}
-
-function resumeTimerLoop() {
-  clearInterval(timerInterval);
-  if (!isQuizActive() || remainingSeconds === null || isOvertime) return;
-  if (remainingSeconds <= 0) {
-    isOvertime = true;
-    renderTimerDisplay();
-    persistCurrentDraft();
-    return;
-  }
-  timerInterval = setInterval(() => {
-    if (document.hidden || !isQuizActive()) {
-      clearInterval(timerInterval);
-      return;
-    }
-    remainingSeconds -= 1;
-    if (remainingSeconds <= 0) {
-      remainingSeconds = 0;
-      isOvertime = true;
-      clearInterval(timerInterval);
-      renderTimerDisplay();
-      persistCurrentDraft();
-      return;
-    }
-    renderTimerDisplay();
-    ticksSinceSave += 1;
-    if (ticksSinceSave >= 5) {
-      ticksSinceSave = 0;
-      persistCurrentDraft();
-    }
-  }, 1000);
-}
-
-function startTimer(minutes, draft = null) {
-  clearInterval(timerInterval);
-  ticksSinceSave = 0;
-  if (!minutes) {
-    remainingSeconds = null;
-    isOvertime = false;
-    renderTimerDisplay();
-    return;
-  }
-  if (draft && typeof draft.remainingSeconds === 'number') {
-    remainingSeconds = Math.max(0, draft.remainingSeconds);
-    isOvertime = Boolean(draft.overtime) || remainingSeconds <= 0;
-  } else {
-    remainingSeconds = minutes * 60;
-    isOvertime = false;
-  }
-  renderTimerDisplay();
-  if (!isOvertime && !document.hidden) {
-    resumeTimerLoop();
-  }
+// Chấm ngay một câu: khóa lựa chọn, tô màu đúng/sai, hiện giải thích
+function showFeedback(card) {
+  const q = currentTest.questions.find((x) => String(x.id) === card.dataset.qid);
+  const picked = card.querySelector('input:checked');
+  if (!q || !picked || card.querySelector('.q-feedback')) return;
+  const ok = Number(picked.value) === q.answer;
+  card.querySelectorAll('input').forEach((input) => {
+    const i = Number(input.value);
+    input.disabled = input !== picked; // giữ ô đã chọn để vẫn đọc được đáp án
+    if (i === q.answer) input.closest('.option').classList.add('opt-ok');
+    else if (input === picked) input.closest('.option').classList.add('opt-bad');
+  });
+  card.insertAdjacentHTML('beforeend', `
+    <div class="q-feedback ${ok ? 'result-ok' : 'result-bad'}" role="status">
+      <strong>${ok ? 'Đúng rồi!' : `Chưa đúng. Đáp án là ${'ABCDEF'[q.answer]}.`}</strong>
+      ${q.explanation ? `<div class="rich-text">${escapeHtml(q.explanation)}</div>` : ''}
+    </div>`);
+  renderMath(card.querySelector('.q-feedback'));
 }
 
 async function startQuiz(testMeta) {
@@ -672,12 +609,11 @@ async function startQuiz(testMeta) {
 
   updateProgress();
   renderMath(quizForm);
-  startTimer(currentTest.timeLimitMinutes, draft);
+  quizForm.querySelectorAll('.question-card').forEach(showFeedback);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 async function handleSubmit() {
-  clearInterval(timerInterval);
   submitBtn.disabled = true;
   document.getElementById('submit-status').textContent = 'Đang lưu kết quả...';
 
@@ -701,6 +637,8 @@ async function handleSubmit() {
     detailsHtml.push(`
       <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="box-shadow:none; padding:16px;">
         <strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> <span class="rich-text">${escapeHtml(q.question)}</span>
+        <div class="rich-text" style="margin-top:6px;">${value === null ? 'Em chưa chọn' : `Em chọn: ${'ABCDEF'[value]}. ${escapeHtml(q.options[value])}`}</div>
+        ${isCorrect ? '' : `<div class="rich-text"><strong>Đáp án đúng: ${'ABCDEF'[q.answer]}. ${escapeHtml(q.options[q.answer])}</strong></div>`}
         ${q.explanation ? `<div class="muted rich-text" style="margin-top:6px;"><em>Giải thích:</em> ${escapeHtml(q.explanation)}</div>` : ''}
       </div>`);
   });
@@ -783,7 +721,8 @@ async function handleSubmit() {
   }
 }
 
-quizForm.addEventListener('change', () => {
+quizForm.addEventListener('change', (e) => {
+  showFeedback(e.target.closest('.question-card'));
   updateProgress();
   persistCurrentDraft();
 });
@@ -791,7 +730,6 @@ submitBtn.addEventListener('click', handleSubmit);
 
 cancelBtn.addEventListener('click', () => {
   persistCurrentDraft();
-  clearInterval(timerInterval);
   quizSection.classList.add('hidden');
   setupWrapper.classList.remove('hidden');
   renderCatalog();
@@ -805,7 +743,9 @@ if (resetDraftBtn) {
     clearQuizDraft(getStudentId(), currentTest.testId);
     quizForm.reset();
     updateProgress();
-    startTimer(currentTest.timeLimitMinutes, null);
+    quizForm.querySelectorAll('input').forEach((i) => { i.disabled = false; });
+    quizForm.querySelectorAll('.opt-ok, .opt-bad').forEach((o) => o.classList.remove('opt-ok', 'opt-bad'));
+    quizForm.querySelectorAll('.q-feedback').forEach((f) => f.remove());
     document.getElementById('submit-status').textContent = 'Đã đặt lại bài làm từ đầu.';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
@@ -827,18 +767,11 @@ if (jumpUnansweredBtn) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (!isQuizActive()) return;
-  if (document.hidden) {
-    clearInterval(timerInterval);
-    persistCurrentDraft();
-  } else if (!isOvertime) {
-    resumeTimerLoop();
-  }
+  if (document.hidden) persistCurrentDraft();
 });
 
 window.addEventListener('pagehide', () => {
   if (isQuizActive()) {
-    clearInterval(timerInterval);
     persistCurrentDraft();
   }
 });
@@ -962,7 +895,7 @@ if (importQuizBtn && importQuizInput) {
 function showIncomingCard(test, isNew) {
   const sid = getStudentId();
   const prev = getLatestAttemptMap(sid).get(test.testId);
-  const meta = [`${escapeHtml(test.subject)} ${escapeHtml(test.grade)}`, `${test.questions.length} câu`, `${test.timeLimitMinutes} phút`].join(' · ');
+  const meta = [`${escapeHtml(test.subject)} ${escapeHtml(test.grade)}`, `${test.questions.length} câu`].join(' · ');
   const prevHtml = prev
     ? `<div class="muted" style="margin-top:4px;">Bạn đã làm đề này: ${Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0'}/10. Có thể làm lại.</div>`
     : '';

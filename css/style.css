@@ -1733,3 +1733,7 @@ body.keypad-open {
     width: 100%;
   }
 }
+
+.option.opt-ok, .option.opt-ok:hover { border-color: var(--ok-border); background: var(--ok-bg); font-weight: 600; }
+.option.opt-bad, .option.opt-bad:hover { border-color: var(--bad-border); background: var(--bad-bg); }
+.q-feedback { margin-top: 10px; padding: 12px; border: 1px solid; border-radius: 8px; }
