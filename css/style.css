@@ -1403,10 +1403,22 @@ body.keypad-open {
 }
 
 /* ===== REDESIGNED COURSE CATALOG (v4.4) ===== */
+.catalog-primary-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.catalog-primary-bar .search-box {
+  margin-left: auto;
+}
+
 .course-select-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .course-select {
@@ -1565,10 +1577,16 @@ body.keypad-open {
   background: var(--surface);
   border-bottom: 1px solid #f0ece8;
 }
+.chapters-box .chapter-title-wrap {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
 .chapters-box .chapter-chevron {
   font-size: 16px;
   line-height: 1;
   width: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
   text-align: center;
   font-weight: 600;
 }
@@ -1606,7 +1624,11 @@ body.keypad-open {
 .lesson-row:last-child {
   border-bottom: none;
 }
-.lesson-row:hover {
+.lesson-row {
+  -webkit-tap-highlight-color: transparent;
+}
+.lesson-row:hover,
+.lesson-row:active {
   background: var(--surface-subtle);
   transform: none;
 }
@@ -1625,15 +1647,89 @@ body.keypad-open {
 }
 
 @media (max-width: 580px) {
+  .catalog-header {
+    gap: 8px;
+  }
+  .catalog-primary-bar {
+    width: 100%;
+    gap: 8px;
+  }
+  .catalog-primary-bar .search-box {
+    margin-left: 0;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .course-select,
+  .search-box input {
+    font-size: 16px;
+  }
+  .course-select {
+    min-width: 112px;
+    padding: 8px 30px 8px 12px;
+  }
+  .catalog-tools {
+    width: 100%;
+    gap: 8px;
+  }
+  .catalog-tools button {
+    flex: 1 1 0;
+    text-align: center;
+    justify-content: center;
+  }
   .todo-card {
-    flex-direction: column;
-    align-items: flex-start;
+    flex-direction: row;
+    align-items: center;
+    padding: 11px 12px;
+    gap: 10px;
   }
   .todo-btn {
-    width: 100%;
-    text-align: center;
+    width: auto;
+    padding: 7px 12px;
+    font-size: 13px;
+    white-space: nowrap;
   }
   .lesson-row {
-    padding: 12px 14px 12px 24px;
+    padding: 12px 14px 12px 18px;
+    gap: 10px;
+  }
+}
+
+/* ===== v4.5: OPTGROUP COURSE SELECT WITH SUBJECT COLOR ===== */
+.course-select-wrap {
+  --course-accent: #1f7a53;
+  --course-soft: #eef8f2;
+  --course-border: #b6dec7;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.course-dot {
+  position: absolute;
+  left: 12px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--course-accent);
+  pointer-events: none;
+  z-index: 1;
+}
+.course-select-wrap .course-select {
+  padding-left: 28px;
+  background-color: var(--course-soft);
+  border-color: var(--course-border);
+  color: var(--text);
+  min-width: 138px;
+}
+.course-select-wrap .course-select:hover,
+.course-select-wrap .course-select:focus {
+  border-color: var(--course-accent);
+}
+@media (max-width: 580px) {
+  .course-select-wrap {
+    width: 100%;
+  }
+  .course-select-wrap .course-select {
+    width: 100%;
   }
 }

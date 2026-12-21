@@ -28,7 +28,8 @@ initLayout('quiz');
 const studentIdInput = document.getElementById('student-id');
 const studentNameInput = document.getElementById('student-name');
 const courseSelectEl = document.getElementById('course-select');
-const searchInput = document.getElementById('test-search');
+const courseDotEl = document.getElementById('course-dot');
+const courseWrapEl = document.getElementById('course-select-wrap');
 const importQuizBtn = document.getElementById('import-quiz-btn');
 const importQuizInput = document.getElementById('import-quiz-input');
 const catalogContainer = document.getElementById('catalog-container');
@@ -58,7 +59,6 @@ let customIdSet = new Set();
 let testList = [];
 let selectedGrade = CONFIG.DEFAULT_GRADE || '12';
 let selectedSubject = CONFIG.DEFAULT_SUBJECT || 'Sinh';
-let searchQuery = '';
 let currentTest = null;
 let timerInterval = null;
 let remainingSeconds = null;
@@ -190,6 +190,42 @@ function getCourseOptions() {
   return options;
 }
 
+// Bảng màu theo môn học (dễ mở rộng khi thêm môn mới: Vật lí, Anh, Văn, Sử, Địa, Tin...)
+const SUBJECT_THEME_MAP = {
+  'Toán':    { key: 'toan', color: '#c0392b', soft: '#fdf2f2', border: '#e7c2c3', emoji: '🔴' },
+  'Hóa':     { key: 'hoa',  color: '#b7791f', soft: '#fff9e6', border: '#f0d79e', emoji: '🟡' },
+  'Sinh':    { key: 'sinh', color: '#1f7a53', soft: '#eef8f2', border: '#b6dec7', emoji: '🟢' },
+  'Vật lí':  { key: 'ly',   color: '#2563eb', soft: '#eff6ff', border: '#bfdbfe', emoji: '🔵' },
+  'Lí':      { key: 'ly',   color: '#2563eb', soft: '#eff6ff', border: '#bfdbfe', emoji: '🔵' },
+  'Anh':     { key: 'anh',  color: '#7c3aed', soft: '#f5f3ff', border: '#ddd6fe', emoji: '🟣' },
+  'Văn':     { key: 'van',  color: '#c2410c', soft: '#fff7ed', border: '#fed7aa', emoji: '🟠' },
+  'Sử':      { key: 'su',   color: '#92400e', soft: '#fef3c7', border: '#fcd34d', emoji: '🟤' },
+  'Địa':     { key: 'dia',  color: '#0f766e', soft: '#f0fdfa', border: '#99f6e4', emoji: '🩵' },
+  'Tin':     { key: 'tin',  color: '#0284c7', soft: '#f0f9ff', border: '#bae6fd', emoji: '💠' }
+};
+
+function getSubjectTheme(subject) {
+  return SUBJECT_THEME_MAP[subject] || {
+    key: 'default',
+    color: '#6f6865',
+    soft: '#faf9f7',
+    border: '#d6d0ca',
+    emoji: '⚪'
+  };
+}
+
+function applyCourseTheme() {
+  const theme = getSubjectTheme(selectedSubject);
+  if (courseDotEl) {
+    courseDotEl.style.backgroundColor = theme.color;
+  }
+  if (courseWrapEl) {
+    courseWrapEl.style.setProperty('--course-accent', theme.color);
+    courseWrapEl.style.setProperty('--course-soft', theme.soft);
+    courseWrapEl.style.setProperty('--course-border', theme.border);
+  }
+}
+
 function renderCourseSelect() {
   if (!courseSelectEl) return;
   const options = getCourseOptions();
@@ -198,13 +234,29 @@ function renderCourseSelect() {
     selectedSubject = options[0].subject;
     selectedGrade = options[0].grade;
   }
-  courseSelectEl.innerHTML = options
-    .map((o) => {
-      const val = `${o.subject}::${o.grade}`;
-      const sel = val === `${selectedSubject}::${selectedGrade}` ? 'selected' : '';
-      return `<option value="${escapeHtml(val)}" ${sel}>${escapeHtml(o.label)}</option>`;
+
+  // Nhóm option theo Khối lớp bằng <optgroup> (Phương án 1)
+  const byGrade = new Map();
+  options.forEach((o) => {
+    if (!byGrade.has(o.grade)) byGrade.set(o.grade, []);
+    byGrade.get(o.grade).push(o);
+  });
+
+  courseSelectEl.innerHTML = [...byGrade.entries()]
+    .map(([grade, items]) => {
+      const optsHtml = items
+        .map((o) => {
+          const val = `${o.subject}::${o.grade}`;
+          const sel = val === `${selectedSubject}::${selectedGrade}` ? 'selected' : '';
+          const theme = getSubjectTheme(o.subject);
+          return `<option value="${escapeHtml(val)}" ${sel}>${theme.emoji} ${escapeHtml(o.label)}</option>`;
+        })
+        .join('');
+      return `<optgroup label="Lớp ${escapeHtml(grade)}">${optsHtml}</optgroup>`;
     })
     .join('');
+
+  applyCourseTheme();
 }
 
 if (courseSelectEl) {
@@ -214,6 +266,7 @@ if (courseSelectEl) {
       selectedSubject = subj;
       selectedGrade = grade;
       saveCoursePref();
+      applyCourseTheme();
       renderCatalog();
     }
   });
@@ -229,7 +282,6 @@ function renderCatalog() {
   const sid = getStudentId();
   const attemptMap = getLatestAttemptMap(sid);
   const draftsMap = getQuizDrafts(sid);
-  const q = searchQuery.trim().toLowerCase();
 
   // Tất cả đề thuộc khóa học đang chọn (1 Khối + 1 Môn)
   const courseTests = testList.filter(
@@ -249,7 +301,7 @@ function renderCatalog() {
           <span class="course-progress-count">Đã làm ${doneCourse} / ${totalCourse} đề</span>
         </div>
         <div class="course-progress-track">
-          <div class="course-progress-fill" style="width:${coursePct}%"></div>
+          <div class="course-progress-fill" style="width:${coursePct}%; background:${getSubjectTheme(selectedSubject).color};"></div>
         </div>
       </div>`
     : '';
@@ -258,7 +310,7 @@ function renderCatalog() {
   const inProgressItems = [];
   const newAssignedItems = [];
 
-  if (!q) {
+  {
     courseTests.forEach((t) => {
       const draft = draftsMap[t.testId];
       const draftAnswered = draft && draft.answers ? Object.keys(draft.answers).length : 0;
@@ -321,13 +373,7 @@ function renderCatalog() {
       </div>`;
   }
 
-  // 3. Lọc theo từ khóa tìm kiếm (trong khóa học đang chọn)
-  const filtered = q
-    ? courseTests.filter((t) => {
-        const hay = `${t.title} ${t.chapter} ${t.testId}`.toLowerCase();
-        return hay.includes(q);
-      })
-    : courseTests;
+  const filtered = courseTests;
 
   if (!filtered.length) {
     catalogContainer.innerHTML = `
@@ -360,7 +406,7 @@ function renderCatalog() {
         const d = draftsMap[t.testId];
         return d && d.answers && Object.keys(d.answers).length > 0;
       });
-      const isOpen = groupIdx === 0 || Boolean(q) || hasDraftInChap;
+      const isOpen = groupIdx === 0 || hasDraftInChap;
       groupIdx += 1;
 
       const rowsHtml = g.items
@@ -845,11 +891,6 @@ studentIdInput.addEventListener('blur', () => {
 
 studentNameInput.addEventListener('input', () => {
   saveProfile(getStudentId(), studentNameInput.value.trim());
-});
-
-searchInput.addEventListener('input', () => {
-  searchQuery = searchInput.value;
-  renderCatalog();
 });
 
 function normalizeTestMeta(t) {

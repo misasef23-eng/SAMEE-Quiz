@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=4.4" />
+  <link rel="stylesheet" href="./css/style.css?v=4.5" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -67,13 +67,11 @@
         <!-- Kho đề gọn theo Khóa học (Môn + Khối) -->
         <div class="card">
           <div class="catalog-header">
-            <div class="course-select-wrap">
+            <div class="course-select-wrap" id="course-select-wrap">
+              <span class="course-dot" id="course-dot" aria-hidden="true"></span>
               <select id="course-select" class="course-select" aria-label="Chọn môn và khối lớp"></select>
             </div>
             <div class="catalog-tools">
-              <div class="search-box">
-                <input id="test-search" type="search" placeholder="Tìm đề..." />
-              </div>
               <input type="file" id="import-quiz-input" accept=".json,application/json,text/plain" multiple hidden />
               <button id="paste-link-btn" type="button" class="outline-primary btn-sm">Dán link đề</button>
               <button id="import-quiz-btn" type="button" class="secondary btn-sm">Nhập file đề</button>
@@ -130,6 +128,6 @@
 
   <div id="site-footer"></div>
 
-  <script type="module" src="./js/quiz.js?v=4.4"></script>
+  <script type="module" src="./js/quiz.js?v=4.5"></script>
 </body>
 </html>
