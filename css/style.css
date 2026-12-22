@@ -1961,6 +1961,8 @@ body.keypad-open {
 .hero-compact {
   display: flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 12px;
   padding: 12px 16px;
   margin-bottom: 12px;
@@ -2046,18 +2048,19 @@ body.keypad-open {
   transform: none;
 }
 
-/* Next Hero Card — single standout focal point */
+/* Next Hero Card — soft blush tint + bold primary CTA button */
 .next-hero-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 14px;
-  padding: 18px 20px;
+  padding: 16px 18px;
   margin-top: 10px;
   border-radius: 14px;
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-deep) 100%);
-  color: #ffffff;
-  box-shadow: 0 10px 22px -10px rgba(135, 43, 46, 0.45);
+  background: #fdf6f6;
+  border: 1px solid #efd5d6;
+  color: var(--text);
+  box-shadow: none;
 }
 .next-hero-info { min-width: 0; flex: 1; }
 .next-hero-eyebrow {
@@ -2065,33 +2068,34 @@ body.keypad-open {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  opacity: 0.88;
+  color: var(--primary);
   margin-bottom: 3px;
 }
 .next-hero-title {
   font-size: 17px;
   font-weight: 700;
   line-height: 1.35;
+  color: var(--text);
 }
 .next-hero-meta {
   font-size: 13px;
-  opacity: 0.88;
+  color: var(--text-secondary);
   margin-top: 4px;
 }
 .next-hero-btn {
   flex-shrink: 0;
-  background: #ffffff;
-  color: var(--primary-deep);
+  background: var(--primary);
+  color: #ffffff;
   border: none;
   border-radius: 10px;
   padding: 10px 18px;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 6px rgba(135, 43, 46, 0.22);
 }
 .next-hero-btn:hover {
-  background: #fdf6f6;
+  background: var(--primary-deep);
   transform: translateY(-1px);
 }
 
