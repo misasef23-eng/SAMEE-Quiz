@@ -216,9 +216,40 @@ function getSubjectTheme(subject) {
   };
 }
 
+const SUBJECT_ICONS = {
+  // Toán học: dấu tích phân + đường cong
+  toan: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4c-2.5 0-3.5 1.5-4 8s-1.5 8-4 8"/><line x1="9" y1="12" x2="15" y2="12"/></svg>`,
+  // Hóa học: bình tam giác (Erlenmeyer flask)
+  hoa: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/><path d="M6.8 15h10.4"/></svg>`,
+  // Sinh học: chuỗi xoắn kép DNA
+  sinh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3c0 5 12 5 12 9s-12 4-12 9"/><path d="M18 3c0 5-12 5-12 9s12 4 12 9"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`,
+  // Vật lí: mô hình nguyên tử / quỹ đạo
+  ly: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-35 12 12)"/></svg>`,
+  // Tiếng Anh: quả địa cầu ngôn ngữ
+  anh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>`,
+  // Ngữ văn: ngòi bút
+  van: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  // Lịch sử: đồng hồ cát
+  su: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14"/><path d="M5 21h14"/><path d="M7 3v4l5 5-5 5v4"/><path d="M17 3v4l-5 5 5 5v4"/></svg>`,
+  // Địa lí: la bàn
+  dia: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>`,
+  // Tin học: dấu ngoặc code
+  tin: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  // Mặc định: quyển sách
+  default: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`
+};
+
+function getSubjectIcon(subject) {
+  const theme = getSubjectTheme(subject);
+  return SUBJECT_ICONS[theme.key] || SUBJECT_ICONS.default;
+}
+
 function applyCourseTheme() {
   const theme = getSubjectTheme(selectedSubject);
-  if (courseDotEl) courseDotEl.style.backgroundColor = theme.color;
+  if (courseDotEl) {
+    courseDotEl.style.color = theme.color;
+    courseDotEl.innerHTML = getSubjectIcon(selectedSubject);
+  }
   if (courseTriggerLabelEl) courseTriggerLabelEl.textContent = `${selectedSubject} ${selectedGrade}`;
   if (coursePickerEl) {
     coursePickerEl.style.setProperty('--course-accent', theme.color);
@@ -264,7 +295,7 @@ function renderCourseSelect() {
               data-grade="${escapeHtml(o.grade)}"
               style="--opt-color:${theme.color}; --opt-soft:${theme.soft};"
             >
-              <span class="course-option-dot" aria-hidden="true"></span>
+              <span class="course-option-icon" aria-hidden="true">${getSubjectIcon(o.subject)}</span>
               <span class="course-option-label">${escapeHtml(o.label)}</span>
               ${isActive ? '<svg class="course-option-check" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.8 7.4L5.6 10.2L11.2 4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
             </button>`;
@@ -1126,6 +1157,13 @@ async function init() {
   renderCatalog();
   initInAppWarning();
   await handleIncomingLink();
+
+  const pendingRetryId = localStorage.getItem('samee_quiz_retry_wrong_v1');
+  if (pendingRetryId) {
+    localStorage.removeItem('samee_quiz_retry_wrong_v1');
+    const retryTest = testList.find((t) => t.testId === pendingRetryId);
+    if (retryTest) startQuiz(retryTest);
+  }
 }
 
 init();

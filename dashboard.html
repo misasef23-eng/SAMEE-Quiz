@@ -14,11 +14,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=4.7" />
+  <link rel="stylesheet" href="./css/style.css?v=4.8.1" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <div id="site-header"></div>
@@ -30,13 +29,11 @@
         <div class="page-title-bar">
           <div>
             <h1 id="dashboard-title">Kết quả học tập</h1>
-            <div class="muted" id="dashboard-subtitle" style="font-size: 13.5px;">Xem lịch sử bài làm, chuyên đề cần ôn và chia sẻ kết quả</div>
+            <div class="muted" id="dashboard-subtitle" style="font-size: 13.5px;">Xem chuyên đề cần ôn, câu hay sai và lịch sử bài làm</div>
           </div>
           <div class="row">
-            <!-- Nút dành cho Học sinh (chỉ xem & chia sẻ) -->
             <button id="share-btn" type="button">Chia sẻ kết quả</button>
 
-            <!-- Nút dành riêng cho Giáo viên -->
             <input type="file" id="import-input" accept=".json,application/json,text/plain" multiple hidden />
             <button id="paste-btn" type="button" class="teacher-only">Dán kết quả từ tin nhắn</button>
             <button id="import-btn" type="button" class="outline-primary teacher-only">Nhập file (.json)</button>
@@ -46,7 +43,7 @@
           </div>
         </div>
 
-        <div class="grid-5">
+        <div class="grid-5" id="filters-grid">
           <div>
             <label for="filter-grade">Khối lớp</label>
             <select id="filter-grade">
@@ -64,8 +61,8 @@
               <option value="Sinh">Sinh</option>
             </select>
           </div>
-          <div>
-            <label for="filter-student">Mã học sinh</label>
+          <div class="teacher-only">
+            <label for="filter-student">Học sinh</label>
             <select id="filter-student"><option value="">Tất cả học sinh</option></select>
           </div>
           <div>
@@ -109,97 +106,83 @@
           <div class="report-meta" id="report-meta"></div>
         </div>
 
-        <div class="kpi-grid">
-          <div class="kpi">
-            <div class="muted">Số bài đã làm</div>
-            <div class="val" id="kpi-count">0</div>
-          </div>
-          <div class="kpi">
-            <div class="muted">Điểm TB (thang 10)</div>
-            <div class="val" id="kpi-avg">0.0</div>
-            <div class="delta" id="kpi-delta"></div>
-          </div>
-          <div class="kpi">
-            <div class="muted">Cao nhất / Thấp nhất</div>
-            <div class="val" id="kpi-minmax" style="font-size: 21px;">—</div>
-          </div>
-          <div class="kpi">
-            <div class="muted">Tỷ lệ câu đúng</div>
-            <div class="val" id="kpi-acc">0%</div>
-          </div>
+        <!-- Trạng thái rỗng khi chưa có dữ liệu -->
+        <div id="empty-report-state" class="empty-report-state hidden">
+          <div class="empty-report-text">Chưa có bài làm nào</div>
+          <a href="./index.html" class="btn-link">Làm bài đầu tiên</a>
         </div>
 
-        <div class="charts-grid">
-          <div class="chart-box">
-            <h4 id="trend-title">Xu hướng điểm số (thang 10)</h4>
-            <div class="chart-wrap">
-              <canvas id="score-chart"></canvas>
+        <!-- Nội dung báo cáo (chỉ hiện khi có dữ liệu) -->
+        <div id="report-content">
+          <div class="summary-strip" id="summary-strip"></div>
+
+          <!-- 1. Cần ôn lại -->
+          <section class="report-section">
+            <div class="section-head">
+              <strong>1. Cần ôn lại</strong>
+              <span class="muted" style="font-size: 12.5px;">3 chuyên đề sai nhiều nhất</span>
             </div>
-            <div class="chart-note" id="trend-note"></div>
-          </div>
-          <div class="chart-box">
-            <h4>Tỷ lệ làm đúng theo chuyên đề <span class="muted" style="font-weight:500;">(thấp → cao)</span></h4>
-            <div class="chart-wrap">
-              <canvas id="tag-chart"></canvas>
+            <div id="weak-topics-list" class="topic-bars-list"></div>
+          </section>
+
+          <!-- 2. Câu hay sai -->
+          <section class="report-section">
+            <div class="section-head">
+              <strong>2. Câu hay sai</strong>
+              <button id="retry-wrong-btn" type="button" class="outline-primary btn-sm student-only hidden">Luyện lại câu sai</button>
             </div>
-            <div class="chart-note" id="tag-note"></div>
-          </div>
-        </div>
+            <div id="wrong-questions-list" class="wrong-q-list"></div>
+          </section>
 
-        <!-- Tổng hợp theo học sinh (chỉ hiện khi đang xem Tất cả học sinh) -->
-        <div id="student-summary" class="student-summary hidden">
-          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-            <strong style="font-size: 15px;">Tổng hợp theo học sinh</strong>
-            <span class="muted no-print" style="font-size: 12.5px;">Sắp xếp điểm TB thấp → cao · bấm vào một em để xem riêng</span>
+          <!-- Tổng hợp theo học sinh (chỉ hiện khi Giáo viên xem Tất cả học sinh) -->
+          <div id="student-summary" class="student-summary hidden">
+            <div class="section-head">
+              <strong>Tổng hợp theo học sinh</strong>
+              <span class="muted no-print" style="font-size: 12.5px;">Bấm vào một em để lọc riêng</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Học sinh</th>
+                    <th>Số bài</th>
+                    <th>Điểm TB</th>
+                    <th>Chuyên đề yếu nhất</th>
+                    <th>Làm gần nhất</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-body"></tbody>
+              </table>
+            </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Học sinh</th>
-                  <th>Số bài</th>
-                  <th>Điểm TB</th>
-                  <th>So với kỳ trước</th>
-                  <th>Chuyên đề yếu nhất</th>
-                  <th>Làm gần nhất</th>
-                </tr>
-              </thead>
-              <tbody id="summary-body"></tbody>
-            </table>
+
+          <!-- 3. Lịch sử bài làm -->
+          <section class="report-section">
+            <div class="section-head">
+              <strong>3. Lịch sử bài làm</strong>
+              <span class="muted no-print" style="font-size: 12.5px;">Bấm vào từng dòng để xem chi tiết</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr id="history-thead-row"></tr>
+                </thead>
+                <tbody id="table-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Nhận xét của giáo viên -->
+          <div class="note-box empty-note teacher-only" id="note-box">
+            <strong>Nhận xét của giáo viên</strong>
+            <textarea
+              id="teacher-note-input"
+              class="no-print"
+              style="margin-top: 8px;"
+              placeholder="Nhập nhận xét ngắn về điểm mạnh, phần cần ôn lại hoặc bài tập về nhà (sẽ tự động in vào báo cáo PDF)..."
+            ></textarea>
+            <div class="note-print-text" id="teacher-note-print"></div>
           </div>
-        </div>
-
-        <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
-          <strong style="font-size: 15px;">Lịch sử bài làm</strong>
-          <span class="muted no-print" style="font-size: 12.5px;">Bấm vào từng dòng để xem chi tiết câu làm</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Ngày</th>
-                <th>Học sinh</th>
-                <th>Môn / Khối</th>
-                <th>Bài kiểm tra</th>
-                <th>Điểm</th>
-                <th>Chuyên đề cần ôn</th>
-                <th class="no-print teacher-only" style="width: 68px;"></th>
-              </tr>
-            </thead>
-            <tbody id="table-body"></tbody>
-          </table>
-        </div>
-
-        <!-- Chỉ Giáo viên mới có quyền thêm nhận xét -->
-        <div class="note-box empty-note teacher-only" id="note-box">
-          <strong>Nhận xét của giáo viên</strong>
-          <textarea
-            id="teacher-note-input"
-            class="no-print"
-            style="margin-top: 8px;"
-            placeholder="Nhập nhận xét ngắn về điểm mạnh, phần cần ôn lại hoặc bài tập về nhà (sẽ tự động in vào báo cáo PDF)..."
-          ></textarea>
-          <div class="note-print-text" id="teacher-note-print"></div>
         </div>
       </div>
     </div>
@@ -218,6 +201,20 @@
         <button id="modal-close" type="button" class="secondary btn-sm">Đóng</button>
       </div>
       <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal xem câu hay sai + đáp án + lời giải -->
+  <div id="wrong-modal" class="modal-backdrop hidden no-print">
+    <div class="modal" style="max-width: 640px;">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <div>
+          <h3 id="wrong-modal-title" style="margin: 0;">Chi tiết câu hay sai</h3>
+          <div class="muted" id="wrong-modal-sub"></div>
+        </div>
+        <button id="wrong-modal-close" type="button" class="secondary btn-sm">Đóng</button>
+      </div>
+      <div id="wrong-modal-body"></div>
     </div>
   </div>
 
@@ -240,6 +237,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dashboard.js?v=4.7"></script>
+  <script type="module" src="./js/dashboard.js?v=4.8.1"></script>
 </body>
 </html>
