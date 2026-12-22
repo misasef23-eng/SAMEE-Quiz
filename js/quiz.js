@@ -384,7 +384,7 @@ function renderCatalog() {
   );
 
   // 2a. Ôn tập đề trước: bài đã làm gần nhất trong khóa
-  const completedRows = allRows
+  const completedRows = getLocalResults()
     .filter((r) => String(r.grade || '') === String(selectedGrade) && r.subject === selectedSubject && (!sid || r.studentId === sid))
     .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
   const lastCompletedRow = completedRows[0] || null;
