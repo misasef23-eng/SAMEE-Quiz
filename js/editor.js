@@ -238,6 +238,7 @@ function renderSavedTestsList() {
           const metaParts = [
             t.chapter,
             `${t.questions.length} câu`,
+            `${t.timeLimitMinutes} phút`,
             formatDateVN(t.date)
           ].filter(Boolean);
           return `

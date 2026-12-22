@@ -1,4 +1,4 @@
-const CACHE_NAME = 'samee-quiz-v4.6';
+const CACHE_NAME = 'samee-quiz-v4.7';
 
 const CORE_ASSETS = [
   './',
@@ -6,7 +6,7 @@ const CORE_ASSETS = [
   './dashboard.html',
   './editor.html',
   './manifest.json',
-  './css/style.css?v=4.6',
+  './css/style.css?v=4.7',
   './js/config.js',
   './js/api.js',
   './js/util.js',
@@ -16,9 +16,9 @@ const CORE_ASSETS = [
   './js/send.js',
   './js/layout.js',
   './js/pwa.js',
-  './js/quiz.js?v=4.6',
-  './js/dashboard.js?v=4.6',
-  './js/editor.js?v=4.6',
+  './js/quiz.js?v=4.7',
+  './js/dashboard.js?v=4.7',
+  './js/editor.js?v=4.7',
   './assets/samee-quiz-logo.png',
   './assets/icon-192.png',
   './assets/icon-512.png',

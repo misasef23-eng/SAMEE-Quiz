@@ -7,6 +7,7 @@ import {
   clearAllLocalResults,
   getRowKey,
   getUserRole,
+  getSavedProfile,
   getCustomTests
 } from './api.js';
 import { initLayout } from './layout.js';
@@ -579,17 +580,41 @@ function render() {
 
   const filtered = allRows.filter((row) => rowPass(row, f) && inRange(row.timestamp, range));
 
-  const studentLabel = f.sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
-  const scopeLabel = [
-    f.grade ? `Lớp ${f.grade}` : 'Tất cả khối',
-    f.subject ? `Môn ${f.subject}` : 'Tất cả môn'
-  ].join(' • ');
+  const profile = getSavedProfile();
+  const nowStr = new Date().toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
 
-  document.getElementById('report-meta').innerHTML = `
-    <div><strong>Đối tượng:</strong> ${escapeHtml(studentLabel)}</div>
-    <div><strong>Phạm vi:</strong> ${escapeHtml(scopeLabel)}</div>
-    <div><strong>Kỳ báo cáo:</strong> ${escapeHtml(range.label)} • Xuất ${new Date().toLocaleDateString('vi-VN')}</div>
-  `;
+  if (isTeacher()) {
+    const studentLabel = f.sid ? filterStudent.options[filterStudent.selectedIndex].text : 'Tất cả học sinh';
+    const scopeLabel = [
+      f.grade ? `Lớp ${f.grade}` : 'Tất cả khối',
+      f.subject ? `Môn ${f.subject}` : 'Tất cả môn'
+    ].join(' • ');
+    document.getElementById('report-meta').innerHTML = `
+      <div><strong>Học sinh:</strong> ${escapeHtml(studentLabel)}</div>
+      <div><strong>Phạm vi:</strong> ${escapeHtml(scopeLabel)}</div>
+      <div><strong>Thời điểm:</strong> ${escapeHtml(nowStr)}</div>
+    `;
+  } else {
+    const sid = (f.sid || profile.studentId || '').trim();
+    const sname = (profile.studentName || '').trim();
+    const lines = [];
+    if (sid || sname) {
+      const parts = [];
+      if (sid) parts.push(`<strong>Mã HS:</strong> ${escapeHtml(sid)}`);
+      if (sname) parts.push(`<strong>Họ tên:</strong> ${escapeHtml(sname)}`);
+      lines.push(`<div>${parts.join(' • ')}</div>`);
+    } else {
+      lines.push(`<div><strong>Mã HS:</strong> Chưa nhập</div>`);
+    }
+    lines.push(`<div><strong>Thời điểm:</strong> ${escapeHtml(nowStr)}</div>`);
+    document.getElementById('report-meta').innerHTML = lines.join('');
+  }
 
   document.getElementById('kpi-count').textContent = filtered.length;
 
@@ -708,7 +733,7 @@ shareBtn.addEventListener('click', async () => {
   alert(describeSendResult(res, sel.remaining));
 });
 
-studentDownloadBtn.addEventListener('click', () => {
+if (studentDownloadBtn) studentDownloadBtn.addEventListener('click', () => {
   const sid = filterStudent.value;
   downloadLocalResults(sid, false);
 });
