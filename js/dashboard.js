@@ -770,9 +770,7 @@ shareBtn.addEventListener('click', async () => {
     alert('Hãy chọn Mã HS của bạn ở bộ lọc trước khi gửi.');
     return;
   }
-  const sel = selectRowsToSend(sid, { resendIfNone: true });
-  const res = await sendResultsText(sel.rows, 'share');
-  alert(describeSendResult(res, sel.remaining));
+  await sendResultsImage(selectRowsToSend(sid, { resendIfNone: true }).rows);
 });
 
 if (studentDownloadBtn) studentDownloadBtn.addEventListener('click', () => {
@@ -821,6 +819,8 @@ importInput.addEventListener('change', async (e) => {
 });
 
 // ===== DÁN KẾT QUẢ TỪ TIN NHẮN =====
+import { sendResultsImage, readQrFromImage } from './image.js';
+
 const pasteBtn = document.getElementById('paste-btn');
 const pasteModal = document.getElementById('paste-modal');
 const pasteText = document.getElementById('paste-text');
@@ -831,8 +831,8 @@ function showPasteResult(msg) {
   pasteResult.classList.remove('hidden');
 }
 
-async function importFromPastedText() {
-  const text = pasteText.value;
+async function importFromPastedText(source) {
+  const text = typeof source === 'string' ? source : pasteText.value;
   if (!text.trim()) {
     showPasteResult('Ô đang trống. Hãy dán tin nhắn học sinh gửi vào đây.');
     return;
@@ -847,8 +847,13 @@ async function importFromPastedText() {
   const parts = [`Đã nhập ${added} bài mới`];
   if (dup > 0) parts.push(`bỏ qua ${dup} bài trùng`);
   if (bad > 0) parts.push(`${bad} mã bị lỗi hoặc thiếu ký tự (nhờ học sinh gửi lại)`);
-  showPasteResult(`${parts.join(', ')}.`);
   pasteText.value = '';
+  // nhập xong thì đóng hộp dán; chỉ giữ lại khi có mã lỗi
+  if (bad > 0) showPasteResult(`${parts.join(', ')}.`);
+  else {
+    pasteModal.classList.add('hidden');
+    alert(`${parts.join(', ')}.`);
+  }
   allRows = (await fetchAllResults()).map(enrichRow);
   populateFilters();
   render();
@@ -894,4 +899,11 @@ async function init() {
   render();
 }
 
+document.getElementById('image-input').addEventListener('change', async (e) => {
+  let text = '';
+  for (const file of e.target.files) text += `${await readQrFromImage(file).catch(() => '')}\n`;
+  e.target.value = '';
+  if (!text.trim()) showPasteResult('Không đọc được mã QR. Hãy nhờ học sinh gửi lại ảnh gốc, rõ nét.');
+  else importFromPastedText(text);
+});
 init();

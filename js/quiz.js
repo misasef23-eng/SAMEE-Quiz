@@ -18,6 +18,8 @@ import {
 import { escapeHtml, normalizeStudentId } from './util.js';
 import { parseTestFromHash, parseTestFromText, detectInAppBrowser, copyText } from './share.js';
 import { selectRowsToSend, sendResultsText, describeSendResult } from './send.js';
+import { sendResultsImage } from './image.js';
+import { addStars, mountFavoritesEntry } from './fav.js';
 
 const INITIAL_HREF = location.href;
 import { CONFIG } from './config.js';
@@ -706,6 +708,7 @@ async function startQuiz(testMeta) {
       : 'Tiến trình tự động lưu trên máy — có thể làm tiếp bất cứ lúc nào.';
   setupWrapper.classList.add('hidden');
   resultSection.classList.add('hidden');
+  addStars(quizForm.querySelectorAll('.question-card'), currentTest);
   quizSection.classList.remove('hidden');
 
   updateProgress();
@@ -792,9 +795,10 @@ async function handleSubmit() {
 
       ${detailsHtml.join('')}
 
-      ${getUserRole() === 'teacher' ? '' : `<div class="export-reminder" style="margin-top:16px;">Bấm <strong>"Gửi cho thầy/cô"</strong> để gửi kết quả qua Zalo / Messenger${getExportStatus(studentId).pending > 1 ? ` (đang có ${getExportStatus(studentId).pending} bài chưa gửi)` : ''}.</div>`}
+      ${getUserRole() === 'teacher' ? '' : `<div class="export-reminder" style="margin-top:16px;">Bấm <strong>"Gửi ảnh kết quả"</strong> để gửi kết quả qua Zalo / Messenger${getExportStatus(studentId).pending > 1 ? ` (đang có ${getExportStatus(studentId).pending} bài chưa gửi)` : ''}.</div>`}
       <div class="row" style="margin-top: 12px;">
-        <button id="result-share-btn" type="button">Gửi cho thầy/cô</button>
+        <button id="result-image-btn" type="button">Gửi ảnh kết quả</button>
+        <button id="result-share-btn" type="button" class="outline-primary">Gửi bằng tin nhắn</button>
         <button id="result-copy-btn" type="button" class="outline-primary">Sao chép tin nhắn</button>
         <button id="back-catalog-btn" type="button" class="secondary">Quay lại kho đề</button>
       </div>
@@ -809,6 +813,8 @@ async function handleSubmit() {
       resultStatusEl.classList.remove('hidden');
       updateLocalCounter();
     };
+    document.getElementById('result-image-btn').addEventListener('click', () => sendResultsImage(selectRowsToSend(studentId, { resendIfNone: true }).rows));
+    addStars(resultSection.querySelectorAll('.card.result-ok, .card.result-bad'), currentTest);
     document.getElementById('result-share-btn').addEventListener('click', () => doSend('share'));
     document.getElementById('result-copy-btn').addEventListener('click', () => doSend('copy'));
     document.getElementById('result-export-btn').addEventListener('click', () => {
@@ -1004,10 +1010,7 @@ document.getElementById('share-btn').addEventListener('click', async () => {
     if (!confirm('Bạn đã gửi hết các bài rồi. Gửi lại vài bài gần nhất cho chắc?')) return;
     sel = selectRowsToSend(sid, { resendIfNone: true });
   }
-  const res = await sendResultsText(sel.rows, 'share');
-  sendStatusEl.textContent = describeSendResult(res, sel.remaining);
-  sendStatusEl.classList.remove('hidden');
-  updateLocalCounter();
+  await sendResultsImage(sel.rows);
 });
 
 const exportBtnEl = document.getElementById('export-btn');
@@ -1292,4 +1295,5 @@ async function init() {
   }
 }
 
+mountFavoritesEntry(setupWrapper);
 init();

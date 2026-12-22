@@ -14,10 +14,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=4.10.0" />
+  <link rel="stylesheet" href="./css/style.css?v=4.11.0" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="./js/vendor/qrcode.js"></script>
+  <script src="./js/vendor/jsQR.js"></script>
 </head>
 <body>
   <div id="site-header"></div>
@@ -246,12 +248,13 @@
       <textarea id="paste-text" rows="9" placeholder="Dán tin nhắn vào đây..." style="width:100%;"></textarea>
       <div class="row" style="margin-top: 10px;">
         <button id="paste-go" type="button">Nhập kết quả</button>
+        <label class="outline-primary btn-link" style="cursor:pointer;">Nhập từ ảnh<input id="image-input" type="file" accept="image/*" multiple hidden></label>
         <button id="paste-clipboard" type="button" class="outline-primary">Lấy từ bộ nhớ tạm</button>
       </div>
       <div id="paste-result" class="send-status hidden" role="status"></div>
     </div>
   </div>
 
-  <script type="module" src="./js/dashboard.js?v=4.10.0"></script>
+  <script type="module" src="./js/dashboard.js?v=4.11.0"></script>
 </body>
 </html>
