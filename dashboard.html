@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/style.css?v=4.9.3" />
+  <link rel="stylesheet" href="./css/style.css?v=4.9.9" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -116,19 +116,31 @@
         <div id="report-content">
           <div class="summary-strip" id="summary-strip"></div>
 
-          <!-- 1. Cần ôn lại -->
+          <!-- Nhận xét của giáo viên -->
+          <div class="note-box empty-note teacher-only" id="note-box">
+            <strong>Nhận xét của giáo viên</strong>
+            <textarea
+              id="teacher-note-input"
+              class="no-print"
+              style="margin-top: 8px;"
+              placeholder="Nhập nhận xét ngắn về điểm mạnh, phần cần ôn lại hoặc bài tập về nhà (sẽ tự động in vào báo cáo PDF)..."
+            ></textarea>
+            <div class="note-print-text" id="teacher-note-print"></div>
+          </div>
+
+          <!-- Cần ôn lại -->
           <section class="report-section">
             <div class="section-head">
-              <strong>1. Cần ôn lại</strong>
+              <strong>Cần ôn lại</strong>
               <span class="muted" style="font-size: 12.5px;">3 chuyên đề sai nhiều nhất</span>
             </div>
             <div id="weak-topics-list" class="topic-bars-list"></div>
           </section>
 
-          <!-- 2. Câu hay sai -->
-          <section class="report-section">
+          <!-- Câu hay sai -->
+          <section class="report-section no-print">
             <div class="section-head">
-              <strong>2. Câu hay sai</strong>
+              <strong>Câu hay sai</strong>
               <button id="retry-wrong-btn" type="button" class="outline-primary btn-sm student-only hidden">Luyện lại câu sai</button>
             </div>
             <div id="wrong-questions-list" class="wrong-q-list"></div>
@@ -147,6 +159,7 @@
                     <th>Học sinh</th>
                     <th>Số bài</th>
                     <th>Điểm TB</th>
+                    <th>So kỳ trước</th>
                     <th>Chuyên đề yếu nhất</th>
                     <th>Làm gần nhất</th>
                   </tr>
@@ -156,10 +169,10 @@
             </div>
           </div>
 
-          <!-- 3. Lịch sử bài làm -->
+          <!-- Lịch sử bài làm -->
           <section class="report-section">
             <div class="section-head">
-              <strong>3. Lịch sử bài làm</strong>
+              <strong>Lịch sử bài làm</strong>
               <span class="muted no-print" style="font-size: 12.5px;">Bấm vào từng dòng để xem chi tiết</span>
             </div>
             <div class="table-wrap">
@@ -172,17 +185,6 @@
             </div>
           </section>
 
-          <!-- Nhận xét của giáo viên -->
-          <div class="note-box empty-note teacher-only" id="note-box">
-            <strong>Nhận xét của giáo viên</strong>
-            <textarea
-              id="teacher-note-input"
-              class="no-print"
-              style="margin-top: 8px;"
-              placeholder="Nhập nhận xét ngắn về điểm mạnh, phần cần ôn lại hoặc bài tập về nhà (sẽ tự động in vào báo cáo PDF)..."
-            ></textarea>
-            <div class="note-print-text" id="teacher-note-print"></div>
-          </div>
         </div>
       </div>
     </div>
@@ -237,6 +239,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dashboard.js?v=4.9.3"></script>
+  <script type="module" src="./js/dashboard.js?v=4.9.9"></script>
 </body>
 </html>

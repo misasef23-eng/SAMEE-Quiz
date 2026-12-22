@@ -496,30 +496,71 @@ function renderStudentSummary(filtered, f, range, perStudentTags) {
 }
 
 async function renderAnalytics(filtered, f, range, seq) {
-  renderTrend(filtered, f, range);
-
-  const testIds = [...new Set(filtered.map((r) => r.testId))];
-  await Promise.all(testIds.map(getTestData));
+  await Promise.all([...new Set(filtered.map((r) => r.testId))].map(getTestData));
   if (seq !== renderSeq) return;
 
-  const tagStats = new Map();
+  const tags = new Map();
   const perStudentTags = new Map();
-  let skipped = 0;
-  filtered.forEach((r) => {
-    const items = scoreTags(r, testCache[r.testId]);
-    if (!items) {
-      skipped += 1;
-      return;
-    }
-    if (!perStudentTags.has(r.studentId)) perStudentTags.set(r.studentId, new Map());
-    const mine = perStudentTags.get(r.studentId);
-    items.forEach(({ tag, correct }) => {
-      addTagStat(tagStats, tag, correct);
-      addTagStat(mine, tag, correct);
+  const wrong = new Map();
+  let retryId = null;
+  [...filtered]
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .forEach((r) => {
+      const test = testCache[r.testId];
+      const items = scoreTags(r, test);
+      if (!items) return;
+      if (!perStudentTags.has(r.studentId)) perStudentTags.set(r.studentId, new Map());
+      items.forEach(({ tag, correct }, i) => {
+        addTagStat(tags, tag, correct);
+        addTagStat(perStudentTags.get(r.studentId), tag, correct);
+        if (correct) return;
+        const key = `${r.testId}|${test.questions[i].id}`;
+        const cur = wrong.get(key) || { q: test.questions[i], title: r.testTitle, n: 0 };
+        cur.n += 1;
+        wrong.set(key, cur);
+        retryId = retryId || r.testId;
+      });
     });
-  });
 
-  renderTagChart(tagStats, skipped);
+  const weak = [...tags]
+    .filter(([, v]) => v.c < v.t)
+    .sort((a, b) => a[1].c / a[1].t - b[1].c / b[1].t)
+    .slice(0, 3);
+  document.getElementById('weak-topics-list').innerHTML =
+    weak
+      .map(([tag, v]) => `
+        <div style="margin:8px 0;">
+          <div>${escapeHtml(tag)}: <strong>sai ${v.t - v.c}/${v.t} câu</strong></div>
+          <div style="height:8px;border-radius:4px;background:var(--bad-bg);">
+            <div style="height:8px;border-radius:4px;background:var(--bad-border);width:${Math.round(((v.t - v.c) / v.t) * 100)}%;"></div>
+          </div>
+        </div>`)
+      .join('') || '<div class="muted">Chưa có chuyên đề nào cần ôn.</div>';
+
+  const list = document.getElementById('wrong-questions-list');
+  const top = [...wrong.values()].sort((a, b) => b.n - a.n).slice(0, 5);
+  list.innerHTML =
+    top
+      .map(({ q, title, n }) => `
+        <details style="margin:8px 0;">
+          <summary class="rich-text">${escapeHtml(q.question)} <span class="muted">(sai ${n} lần)</span></summary>
+          <div class="rich-text" style="padding:6px 14px;">
+            <div><strong>Đáp án đúng: ${'ABCDEF'[q.answer]}. ${escapeHtml(q.options[q.answer])}</strong></div>
+            ${q.explanation ? `<div class="muted">${escapeHtml(q.explanation)}</div>` : ''}
+            <div class="muted">${escapeHtml(title)}</div>
+          </div>
+        </details>`)
+      .join('') || '<div class="muted">Chưa có câu sai.</div>';
+  renderMath(list);
+
+  const retry = document.getElementById('retry-wrong-btn');
+  retry.textContent = 'Làm lại đề sai gần nhất';
+  retry.classList.toggle('hidden', isTeacher() || !retryId);
+  retry.onclick = () => {
+    localStorage.setItem('samee_quiz_retry_wrong_v1', retryId);
+    location.href = './index.html';
+  };
+
   renderStudentSummary(filtered, f, range, perStudentTags);
 }
 
@@ -616,40 +657,23 @@ function render() {
     document.getElementById('report-meta').innerHTML = lines.join('');
   }
 
-  document.getElementById('kpi-count').textContent = filtered.length;
-
-  const scores10 = filtered.map(toScale10);
-  const average = scores10.length ? avg(scores10) : 0;
-  document.getElementById('kpi-avg').textContent = average.toFixed(1);
-
-  const deltaEl = document.getElementById('kpi-delta');
-  let prevAvg = null;
-  if (range.prev) {
-    prevAvg = avg(allRows.filter((r) => rowPass(r, f) && inRange(r.timestamp, range.prev)).map(toScale10));
-  }
-  if (prevAvg !== null && scores10.length) {
-    const diff = average - prevAvg;
-    const sign = diff >= 0 ? '▲ +' : '▼ ';
-    deltaEl.textContent = `${sign}${diff.toFixed(1)} so với ${range.prev.label}`;
-    deltaEl.className = `delta ${diff >= 0 ? 'up' : 'down'}`;
-  } else {
-    deltaEl.textContent = '';
-    deltaEl.className = 'delta';
-  }
-
-  document.getElementById('kpi-minmax').textContent = scores10.length
-    ? `${Math.max(...scores10).toFixed(1)} / ${Math.min(...scores10).toFixed(1)}`
-    : '—';
-
-  const sumScore = filtered.reduce((s, r) => s + Number(r.score || 0), 0);
-  const sumTotal = filtered.reduce((s, r) => s + Number(r.total || 0), 0);
-  const acc = sumTotal > 0 ? Math.round((sumScore / sumTotal) * 100) : 0;
-  document.getElementById('kpi-acc').textContent = `${acc}%`;
-
+  const has = filtered.length > 0;
+  document.getElementById('report-meta').insertAdjacentHTML(
+    'beforeend',
+    `<div><strong>Thời gian:</strong> ${escapeHtml(range.label || 'Tất cả thời gian')}</div>`
+  );
+  document.getElementById('empty-report-state').classList.toggle('hidden', has);
+  document.getElementById('report-content').classList.toggle('hidden', !has);
+  const right = filtered.reduce((n, r) => n + Number(r.score || 0), 0);
+  const total = filtered.reduce((n, r) => n + Number(r.total || 0), 0);
+  document.getElementById('summary-strip').textContent =
+    `Đã làm ${filtered.length} bài · đúng ${total ? Math.round((right / total) * 100) : 0}% số câu`;
+  document.getElementById('history-thead-row').innerHTML =
+    `<th>Ngày</th>${isTeacher() ? '<th>Học sinh</th>' : ''}<th>Bài</th><th>Số câu đúng</th>${isTeacher() ? '<th class="no-print"></th>' : ''}`;
   renderAnalytics(filtered, f, range, seq);
 
   const tbody = document.getElementById('table-body');
-  const colCount = isTeacher() ? 7 : 6;
+  const colCount = isTeacher() ? 5 : 3;
   if (!filtered.length) {
     tbody.innerHTML = `<tr><td colspan="${colCount}" class="muted">Chưa có dữ liệu phù hợp bộ lọc.</td></tr>`;
     return;
@@ -660,21 +684,13 @@ function render() {
     .map((r, idx) => {
       const dateStr = new Date(r.timestamp).toLocaleDateString('vi-VN');
       const key = getRowKey(r);
-      const s10 = toScale10(r);
-      const subjTag = r.subject
-        ? `<span class="subj-tag ${getSubjectClass(r.subject)}">${escapeHtml(r.subject)}${r.grade ? ' ' + escapeHtml(r.grade) : ''}</span>`
-        : '—';
       return `
       <tr class="clickable" data-idx="${idx}">
         <td>${dateStr}</td>
-        <td><strong>${escapeHtml(r.studentId)}</strong>${r.studentName ? `<div class="muted" style="font-size:12px;">${escapeHtml(r.studentName)}</div>` : ''}</td>
-        <td>${subjTag}</td>
+        ${isTeacher() ? `<td><strong>${escapeHtml(r.studentId)}</strong> ${escapeHtml(r.studentName || '')}</td>` : ''}
         <td>${escapeHtml(r.testTitle)}</td>
-        <td><span class="score-pill ${getScoreClass(s10)}">${s10.toFixed(1)}</span> <span class="muted">(${escapeHtml(r.score)}/${escapeHtml(r.total)})</span></td>
-        <td>${escapeHtml(r.wrongTags || '—')}</td>
-        <td class="no-print teacher-only">
-          <button type="button" class="danger btn-sm delete-row-btn" data-key="${encodeURIComponent(key)}">Xóa</button>
-        </td>
+        <td>${escapeHtml(r.score)}/${escapeHtml(r.total)}</td>
+        ${isTeacher() ? `<td class="no-print"><button type="button" class="danger btn-sm delete-row-btn" data-key="${encodeURIComponent(key)}">Xóa</button></td>` : ''}
       </tr>`;
     })
     .join('');

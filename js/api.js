@@ -11,7 +11,7 @@ const DRAFTS_KEY = 'samee_quiz_drafts_v1';
 // ===== VAI TRÒ (HỌC SINH / GIÁO VIÊN) =====
 export function getUserRole() {
   const role = localStorage.getItem(ROLE_KEY);
-  return role === 'teacher' || role === 'student' ? role : null;
+  return role === 'teacher' ? 'teacher' : 'student';
 }
 
 export function setUserRole(role) {

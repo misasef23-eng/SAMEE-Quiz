@@ -1059,13 +1059,6 @@ details[open] > .editor-section-summary .chapter-chevron { transform: rotate(90d
 
 
 /* ===== CATALOG TOOLS & SAVED TEST MANAGER ===== */
-.catalog-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .saved-tests-wrap {
   display: flex;
   flex-direction: column;
@@ -1674,20 +1667,17 @@ body.keypad-open {
     min-width: 112px;
     padding: 8px 30px 8px 12px;
   }
-  .catalog-tools {
-    width: 100%;
-    gap: 8px;
-  }
-  .catalog-tools button {
-    flex: 1 1 0;
-    text-align: center;
-    justify-content: center;
-  }
   .todo-card {
     flex-direction: row;
     align-items: center;
     padding: 11px 12px;
     gap: 10px;
+  }
+  .todo-info {
+    min-width: 0;
+  }
+  .todo-title {
+    overflow-wrap: break-word;
   }
   .todo-btn {
     width: auto;
@@ -1696,7 +1686,9 @@ body.keypad-open {
     white-space: nowrap;
   }
   .lesson-row {
-    padding: 12px 14px 12px 18px;
+    padding: 10px 12px;
+    font-size: 14px;
+    min-height: 44px;
     gap: 10px;
   }
 }
@@ -1976,11 +1968,6 @@ body.keypad-open {
   background: var(--surface);
   border: 1px solid var(--border);
 }
-.hero-compact-logo {
-  height: 30px;
-  width: auto;
-  flex-shrink: 0;
-}
 .hero-compact-text {
   margin: 0;
   font-size: 14px;
@@ -2145,17 +2132,27 @@ body.keypad-open {
     min-width: 0;
   }
 
-  /* 3. Thu mảnh banner đầu trang trên màn hình hẹp */
+  /* 3. Gọn banner đầu trang thành dòng tiêu đề mảnh trên màn hình hẹp */
   .hero-compact {
-    padding: 10px 12px;
-    gap: 10px;
-  }
-  .hero-compact-logo {
-    height: 24px;
+    background: transparent;
+    border: none;
+    padding: 2px 4px;
+    margin-bottom: 8px;
   }
   .hero-compact-text {
     font-size: 13px;
     line-height: 1.35;
+  }
+
+  /* 3b. Gọn dòng hồ sơ học sinh & nút Gửi kết quả full-width khi rớt dòng */
+  .student-compact-info {
+    min-width: 0;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .student-compact-row #share-btn {
+    width: 100%;
+    justify-content: center;
   }
 
   /* 4. Tối ưu chiều cao thẻ Bài tiếp theo để lộ tiến độ & chương đang học */
@@ -2176,10 +2173,10 @@ body.keypad-open {
 }
 
 /* ===== v4.9.2: INSTANT GRADING FEEDBACK (PRESERVES FORMDATA) ===== */
-.q-card.q-graded.q-is-correct {
+.question-card.q-graded.q-is-correct {
   border-color: var(--ok-border);
 }
-.q-card.q-graded.q-is-wrong {
+.question-card.q-graded.q-is-wrong {
   border-color: var(--bad-border);
 }
 label.option.option-correct {
@@ -2206,12 +2203,12 @@ label.option.option-locked {
   font-size: 13.5px;
   line-height: 1.5;
 }
-.q-card.q-is-correct .q-instant-explain {
+.question-card.q-is-correct .q-instant-explain {
   background: var(--ok-bg);
   border-color: var(--ok-border);
   color: var(--ok);
 }
-.q-card.q-is-wrong .q-instant-explain {
+.question-card.q-is-wrong .q-instant-explain {
   background: var(--bad-bg);
   border-color: var(--bad-border);
   color: var(--text);
@@ -2222,4 +2219,20 @@ label.option.option-locked {
 .q-instant-explain-body {
   margin-top: 5px;
   color: var(--text-secondary);
+}
+
+/* Bản in: gọn trong 1 trang A4 */
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body { font-size: 11.5px; }
+  header, footer, #site-footer, .site-header, .site-footer { display: none !important; }
+  .report-section { margin: 8px 0 !important; }
+  #report-content th, #report-content td { padding: 3px 6px !important; }
+  #table-body tr:nth-child(n+11) { display: none; }
+  #weak-topics-list > div { margin: 4px 0 !important; }
+  .note-print-text { max-height: 45mm; overflow: hidden; }
+  #weak-topics-list div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media print {
+  #report-content .table-wrap:has(#table-body tr:nth-child(11))::after { content: "Chỉ in 10 bài gần nhất."; display: block; font-size: 10px; color: #666; margin-top: 3px; }
 }

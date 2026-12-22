@@ -263,9 +263,6 @@ export function initLayout(activePage = 'quiz') {
 
   const savedRole = getUserRole();
   updateRoleBadge(savedRole);
-  if (!savedRole) {
-    openRoleModal(false);
-  }
 
   initPWA();
 }
