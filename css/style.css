@@ -2240,3 +2240,24 @@ label.option.option-locked {
 @media print {
   #report-content .table-wrap:has(#table-body tr:nth-child(11))::after { content: "Chỉ in 10 bài gần nhất."; display: block; font-size: 10px; color: #666; margin-top: 3px; }
 }
+
+/* Báo cáo kiểu VocabHabit */
+.rp-head { border-bottom: 1px solid var(--border-strong); padding-bottom: 4px; }
+.rp-head strong { color: var(--primary); }
+.rp-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rp-tile { border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface-subtle); padding: 7px 10px; }
+.rp-tile b { display: block; font-size: 20px; color: var(--primary); }
+.rp-tile span { font-size: 12px; color: var(--text-secondary); }
+.heatmap { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); grid-auto-columns: 12px; gap: 3px; }
+.heatmap i, .hm-legend i { border-radius: 2px; }
+.hm-legend { display: flex; align-items: center; gap: 3px; margin-top: 6px; font-size: 11px; color: var(--text-muted, #777); }
+.hm-legend i { width: 10px; height: 10px; }
+.hm0 { background: #ece9e6; } .hm1 { background: #f2c4c6; } .hm2 { background: #de8a8e; } .hm3 { background: #bd5054; } .hm4 { background: #872b2e; }
+.heatmap, .hm-legend, .rp-tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.rp-note { font-size: 11px; color: #777; margin-top: 10px; }
+@media (max-width: 520px) { .rp-tiles { grid-template-columns: repeat(2, 1fr); } }
+@media print {
+  .rp-tiles { grid-template-columns: repeat(4, 1fr); }
+  .rp-tile { padding: 4px 8px; } .rp-tile b { font-size: 15px; }
+  .heatmap { grid-template-rows: repeat(7, 9px); grid-auto-columns: 9px; gap: 2px; }
+}
