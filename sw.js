@@ -1,4 +1,4 @@
-const CACHE_NAME = 'samee-quiz-v4.8.1';
+const CACHE_NAME = 'samee-quiz-v4.9.2';
 
 const CORE_ASSETS = [
   './',

@@ -33,12 +33,21 @@ const courseTriggerLabelEl = document.getElementById('course-trigger-label');
 const courseDotEl = document.getElementById('course-dot');
 const courseMenuEl = document.getElementById('course-menu');
 const importQuizBtn = document.getElementById('import-quiz-btn');
+const studentCompactRow = document.getElementById('student-compact-row');
+const studentCompactText = document.getElementById('student-compact-text');
+const studentEditBtn = document.getElementById('student-edit-btn');
+const studentFormWrap = document.getElementById('student-form-wrap');
+const studentSaveBtn = document.getElementById('student-save-btn');
+const shareBtnEl = document.getElementById('share-btn');
+const addTestWrap = document.getElementById('add-test-wrap');
+const addTestBtn = document.getElementById('add-test-btn');
+const addTestMenu = document.getElementById('add-test-menu');
 const importQuizInput = document.getElementById('import-quiz-input');
 const catalogContainer = document.getElementById('catalog-container');
 const localCountText = document.getElementById('local-count-text');
 const exportReminderEl = document.getElementById('export-reminder');
 const sendStatusEl = document.getElementById('send-status');
-const incomingEl = document.getElementById('incoming-test');
+const incomingEl = document.getElementById('incoming-card');
 const inappWarnEl = document.getElementById('inapp-warning');
 const pasteLinkBtn = document.getElementById('paste-link-btn');
 const pasteLinkRow = document.getElementById('paste-link-row');
@@ -354,8 +363,12 @@ function renderCatalog() {
   const sid = getStudentId();
   const attemptMap = getLatestAttemptMap(sid);
   const draftsMap = getQuizDrafts(sid);
+  const localRows = getLocalResults();
 
-  // Tất cả đề thuộc khóa học đang chọn (1 Khối + 1 Môn)
+  // Cập nhật nút Gửi kết quả (chỉ hiện khi đã có bài làm)
+  const myRowsCount = localRows.filter((r) => !sid || r.studentId === sid).length;
+  if (shareBtnEl) shareBtnEl.classList.toggle('hidden', myRowsCount === 0);
+
   const courseTests = testList.filter(
     (t) => String(t.grade) === String(selectedGrade) && t.subject === selectedSubject
   );
@@ -378,13 +391,12 @@ function renderCatalog() {
       </div>`
     : '';
 
-  // 2. Việc cần làm: tối đa 3 ô (Ôn tập đề trước, Tiếp tục làm bài, Bắt đầu đề mới)
+  // 2. Xác định Bài tiếp theo (ưu tiên: Đang làm dở -> Mới giao/chưa làm đầu tiên -> Ôn tập đề gần nhất)
   const sortedCourseTests = [...courseTests].sort((a, b) =>
     String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
   );
 
-  // 2a. Ôn tập đề trước: bài đã làm gần nhất trong khóa
-  const completedRows = getLocalResults()
+  const completedRows = localRows
     .filter((r) => String(r.grade || '') === String(selectedGrade) && r.subject === selectedSubject && (!sid || r.studentId === sid))
     .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
   const lastCompletedRow = completedRows[0] || null;
@@ -392,7 +404,6 @@ function renderCatalog() {
     ? courseTests.find((t) => t.testId === lastCompletedRow.testId) || null
     : null;
 
-  // 2b. Tiếp tục làm bài: bản nháp đang làm dở mới nhất trong khóa
   const draftCandidates = courseTests
     .map((t) => {
       const draft = draftsMap[t.testId];
@@ -403,122 +414,137 @@ function renderCatalog() {
     .sort((a, b) => String(b.draft.updatedAt || '').localeCompare(String(a.draft.updatedAt || '')));
   const activeDraft = draftCandidates[0] || null;
 
-  // 2c. Bắt đầu đề mới: ưu tiên đề mới giao chưa làm, nếu không có thì lấy đề chưa làm đầu tiên
   const unstartedTests = sortedCourseTests.filter(
     (t) => !attemptMap.has(t.testId) && !(draftsMap[t.testId] && Object.keys(draftsMap[t.testId].answers || {}).length > 0)
   );
   const newAssignedFirst = unstartedTests.find((t) => customIdSet.has(t.testId) || t.isNew) || null;
   const nextNewTest = newAssignedFirst || unstartedTests[0] || null;
 
-  const todoCards = [];
+  let heroCardHtml = '';
+  let activeChapterName = null;
 
-  if (lastCompletedTest && lastCompletedRow) {
+  if (activeDraft) {
+    const t = activeDraft.test;
+    activeChapterName = t.chapter;
+    const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
+    heroCardHtml = `
+      <div class="next-hero-card">
+        <div class="next-hero-info">
+          <div class="next-hero-eyebrow">Đang làm dở</div>
+          <div class="next-hero-title">${escapeHtml(t.title)}</div>
+          <div class="next-hero-meta">Đã trả lời ${activeDraft.draftAnswered}${totalLabel} câu</div>
+        </div>
+        <button type="button" class="next-hero-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm tiếp</button>
+      </div>`;
+  } else if (nextNewTest) {
+    activeChapterName = nextNewTest.chapter;
+    const isAssigned = customIdSet.has(nextNewTest.testId) || nextNewTest.isNew;
+    const metaParts = [
+      nextNewTest.questionsCount != null ? `${nextNewTest.questionsCount} câu` : null,
+      nextNewTest.timeLimitMinutes != null ? `${nextNewTest.timeLimitMinutes} phút` : null
+    ].filter(Boolean);
+    heroCardHtml = `
+      <div class="next-hero-card">
+        <div class="next-hero-info">
+          <div class="next-hero-eyebrow">${isAssigned ? 'Mới giao hôm nay' : 'Bài tiếp theo'}</div>
+          <div class="next-hero-title">${escapeHtml(nextNewTest.title)}</div>
+          <div class="next-hero-meta">${escapeHtml(metaParts.join(' · '))}</div>
+        </div>
+        <button type="button" class="next-hero-btn start-test-btn" data-testid="${escapeHtml(nextNewTest.testId)}">Làm bài</button>
+      </div>`;
+  } else if (lastCompletedTest && lastCompletedRow) {
+    activeChapterName = lastCompletedTest.chapter;
     const s10 = Number(lastCompletedRow.total)
       ? ((Number(lastCompletedRow.score) / Number(lastCompletedRow.total)) * 10).toFixed(1)
       : '0.0';
-    todoCards.push(`
+    heroCardHtml = `
+      <div class="next-hero-card">
+        <div class="next-hero-info">
+          <div class="next-hero-eyebrow">Ôn tập đề trước</div>
+          <div class="next-hero-title">${escapeHtml(lastCompletedTest.title)}</div>
+          <div class="next-hero-meta">Điểm gần nhất ${s10}/10 · ${lastCompletedRow.score}/${lastCompletedRow.total} câu</div>
+        </div>
+        <button type="button" class="next-hero-btn start-test-btn" data-testid="${escapeHtml(lastCompletedTest.testId)}">Ôn tập</button>
+      </div>`;
+  }
+
+  // Các ô phụ (tối đa 2 ô còn lại, không trùng với thẻ hero ở trên)
+  const secondaryCards = [];
+  if (activeDraft && nextNewTest && nextNewTest.testId !== activeDraft.test.testId) {
+    secondaryCards.push(`
+      <div class="todo-card todo-new">
+        <div class="todo-info">
+          <div class="todo-title">Bắt đầu đề mới: ${escapeHtml(nextNewTest.title)}</div>
+          <div class="todo-sub">${escapeHtml([nextNewTest.questionsCount ? `${nextNewTest.questionsCount} câu` : null, nextNewTest.timeLimitMinutes ? `${nextNewTest.timeLimitMinutes} phút` : null].filter(Boolean).join(' · '))}</div>
+        </div>
+        <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(nextNewTest.testId)}">Làm bài</button>
+      </div>`);
+  }
+  if ((activeDraft || nextNewTest) && lastCompletedTest && lastCompletedRow) {
+    const s10 = Number(lastCompletedRow.total)
+      ? ((Number(lastCompletedRow.score) / Number(lastCompletedRow.total)) * 10).toFixed(1)
+      : '0.0';
+    secondaryCards.push(`
       <div class="todo-card todo-review">
         <div class="todo-info">
           <div class="todo-title">Ôn tập đề trước: ${escapeHtml(lastCompletedTest.title)}</div>
-          <div class="todo-sub">Điểm gần nhất ${s10}/10 · ${lastCompletedRow.score}/${lastCompletedRow.total} câu</div>
+          <div class="todo-sub">Điểm gần nhất ${s10}/10</div>
         </div>
         <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(lastCompletedTest.testId)}">Ôn tập</button>
       </div>`);
   }
 
-  if (activeDraft) {
-    const t = activeDraft.test;
-    const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
-    todoCards.push(`
-      <div class="todo-card todo-draft">
-        <div class="todo-info">
-          <div class="todo-title">Tiếp tục làm bài: ${escapeHtml(t.title)}</div>
-          <div class="todo-sub">Đã trả lời ${activeDraft.draftAnswered}${totalLabel} câu</div>
-        </div>
-        <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm tiếp</button>
-      </div>`);
-  }
-
-  if (nextNewTest) {
-    const isAssigned = customIdSet.has(nextNewTest.testId) || nextNewTest.isNew;
-    const labelPrefix = isAssigned ? 'Mới giao' : 'Bắt đầu đề mới';
-    const metaParts = [
-      nextNewTest.questionsCount != null ? `${nextNewTest.questionsCount} câu` : null,
-      nextNewTest.timeLimitMinutes != null ? `${nextNewTest.timeLimitMinutes} phút` : null,
-      isAssigned && nextNewTest.date ? `giao ngày ${formatShortDateVN(nextNewTest.date)}` : null
-    ].filter(Boolean);
-    todoCards.push(`
-      <div class="todo-card todo-new">
-        <div class="todo-info">
-          <div class="todo-title">${labelPrefix}: ${escapeHtml(nextNewTest.title)}</div>
-          <div class="todo-sub">${escapeHtml(metaParts.join(' · '))}</div>
-        </div>
-        <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(nextNewTest.testId)}">Làm bài</button>
-      </div>`);
-  }
-
-  const todoHtml = todoCards.length
-    ? `
-      <div class="catalog-section">
-        <div class="catalog-section-label">Việc cần làm</div>
-        <div class="todo-list">${todoCards.slice(0, 3).join('')}</div>
-      </div>`
+  const secondaryHtml = secondaryCards.length
+    ? `<div class="todo-list" style="margin-top:10px;">${secondaryCards.slice(0, 2).join('')}</div>`
     : '';
 
-  const filtered = courseTests;
-
-  if (!filtered.length) {
+  if (!courseTests.length) {
     catalogContainer.innerHTML = `
       ${progressHtml}
       <div style="text-align:center; padding:32px 12px;" class="muted">
-        Không tìm thấy đề kiểm tra nào phù hợp.
+        Chưa có đề kiểm tra nào cho môn này.
       </div>`;
     return;
   }
 
-  // Nhóm theo Chương
+  // 3. Nhóm theo Chương: mặc định đóng hết, chỉ mở chương đang học
   const groups = new Map();
-  filtered.forEach((t) => {
+  courseTests.forEach((t) => {
     const groupKey = t.chapter;
-    if (!groups.has(groupKey)) {
-      groups.set(groupKey, { chapter: t.chapter, items: [] });
-    }
+    if (!groups.has(groupKey)) groups.set(groupKey, { chapter: t.chapter, items: [] });
     groups.get(groupKey).items.push(t);
   });
 
-  let groupIdx = 0;
   const chaptersHtml = [...groups.values()]
-    .map((g) => {
+    .map((g, idx) => {
       g.items.sort((a, b) =>
         String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
       );
-
       const doneInChap = g.items.filter((t) => attemptMap.has(t.testId)).length;
-      const hasDraftInChap = g.items.some((t) => {
-        const d = draftsMap[t.testId];
-        return d && d.answers && Object.keys(d.answers).length > 0;
-      });
-      const isOpen = groupIdx === 0 || hasDraftInChap;
-      groupIdx += 1;
+      const isOpen = activeChapterName ? g.chapter === activeChapterName : idx === 0;
 
+      // 5. Bỏ chữ "Chưa làm" lặp ở mọi dòng; chỉ đánh dấu bài đã làm (✓ 8/10), làm dở hoặc cần ôn
       const rowsHtml = g.items
         .map((t) => {
           const prev = attemptMap.get(t.testId);
           const draft = draftsMap[t.testId];
           const draftAnswered = draft && draft.answers ? Object.keys(draft.answers).length : 0;
 
-          let statusHtml = `<span class="lesson-status-todo">Chưa làm</span>`;
+          let statusHtml = '';
           if (draft && draftAnswered > 0) {
             statusHtml = `<span class="status-pill status-draft">Làm dở</span>`;
           } else if (prev) {
             const s10 = Number(prev.total) ? ((Number(prev.score) / Number(prev.total)) * 10).toFixed(1) : '0.0';
-            statusHtml = `<span class="status-pill status-done">${s10}/10</span>`;
+            const needReview = Number(prev.total) > 0 && Number(prev.score) / Number(prev.total) < 0.7;
+            statusHtml = needReview
+              ? `<span class="status-pill status-review">Cần ôn · ${prev.score}/${prev.total}</span>`
+              : `<span class="status-pill status-done">✓ ${prev.score}/${prev.total}</span>`;
           }
 
           return `
             <button type="button" class="lesson-row start-test-btn" data-testid="${escapeHtml(t.testId)}">
               <span class="lesson-row-title">${escapeHtml(t.title)}</span>
-              <span class="lesson-row-status">${statusHtml}</span>
+              ${statusHtml ? `<span class="lesson-row-status">${statusHtml}</span>` : ''}
             </button>`;
         })
         .join('');
@@ -538,8 +564,9 @@ function renderCatalog() {
     .join('');
 
   catalogContainer.innerHTML = `
+    ${heroCardHtml}
+    ${secondaryHtml}
     ${progressHtml}
-    ${todoHtml}
     <div class="catalog-section">
       <div class="catalog-section-label">Theo chương</div>
       <div class="chapters-box">${chaptersHtml}</div>
@@ -750,6 +777,8 @@ async function startQuiz(testMeta) {
     Object.entries(draft.answers).forEach(([qid, val]) => {
       const radio = quizForm.querySelector(`input[name="q_${CSS.escape(qid)}"][value="${val}"]`);
       if (radio) radio.checked = true;
+      const q = currentTest.questions.find((item) => item.id === qid);
+      if (q) applyInstantFeedbackForQuestion(q, val, { lockAfter: true });
     });
   }
 
@@ -790,9 +819,20 @@ async function handleSubmit() {
     } else if (q.tag) {
       wrongTags.push(q.tag);
     }
+    const optLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const pickedText = (value !== null && value !== undefined && Number.isInteger(Number(value)) && q.options && q.options[Number(value)] !== undefined)
+      ? `${optLabels[Number(value)]}. ${escapeHtml(q.options[Number(value)])}`
+      : (value !== null && value !== undefined && value !== '' ? escapeHtml(String(value)) : 'Chưa chọn');
+    const correctText = (q.options && q.options[Number(q.answer)] !== undefined)
+      ? `${optLabels[Number(q.answer)]}. ${escapeHtml(q.options[Number(q.answer)])}`
+      : escapeHtml(String(q.answer ?? ''));
+
     detailsHtml.push(`
       <div class="card ${isCorrect ? 'result-ok' : 'result-bad'}" style="box-shadow:none; padding:16px;">
         <strong>Câu ${idx + 1} (${isCorrect ? 'Đúng' : 'Sai'}):</strong> <span class="rich-text">${escapeHtml(q.question)}</span>
+        <div class="muted" style="font-size:13.5px; margin-top:6px;">
+          Bạn chọn: <strong>${pickedText}</strong>${isCorrect ? '' : ` · Đáp án đúng: <strong>${correctText}</strong>`}
+        </div>
         ${q.explanation ? `<div class="muted rich-text" style="margin-top:6px;"><em>Giải thích:</em> ${escapeHtml(q.explanation)}</div>` : ''}
       </div>`);
   });
@@ -875,7 +915,110 @@ async function handleSubmit() {
   }
 }
 
-quizForm.addEventListener('change', () => {
+function applyInstantFeedbackForQuestion(q, pickedValue, opts = {}) {
+  const { lockAfter = true } = opts;
+  if (!q || q.type !== 'mcq') return;
+  const card = quizForm.querySelector(`.q-card[data-qid="${CSS.escape(q.id)}"]`);
+  if (!card) return;
+
+  const inputs = Array.from(card.querySelectorAll(`input[type="radio"][name="q_${CSS.escape(q.id)}"]`));
+  const labels = Array.from(card.querySelectorAll('label.option'));
+  const hasPicked = pickedValue !== null && pickedValue !== undefined && pickedValue !== '';
+  const pickedNum = hasPicked ? Number(pickedValue) : null;
+  const correctNum = Number(q.answer);
+
+  labels.forEach((lbl) => {
+    lbl.classList.remove('option-correct', 'option-wrong', 'option-locked');
+  });
+
+  if (!hasPicked) {
+    inputs.forEach((inp) => {
+      inp.disabled = false;
+      inp.dataset.locked = '0';
+    });
+    card.classList.remove('q-graded', 'q-is-correct', 'q-is-wrong');
+    const expEl = card.querySelector('.q-instant-explain');
+    if (expEl) {
+      expEl.classList.add('hidden');
+      expEl.innerHTML = '';
+    }
+    return;
+  }
+
+  const isCorrect = pickedNum === correctNum;
+
+  labels.forEach((lbl, idx) => {
+    if (idx === correctNum) lbl.classList.add('option-correct');
+    if (!isCorrect && idx === pickedNum) lbl.classList.add('option-wrong');
+    if (lockAfter) lbl.classList.add('option-locked');
+  });
+
+  // Giữ ô đang được chọn không bị disabled để FormData vẫn đọc được đáp án
+  if (lockAfter) {
+    inputs.forEach((inp) => {
+      const idx = Number(inp.value);
+      const isSelected = idx === pickedNum;
+      inp.disabled = !isSelected;
+      inp.dataset.locked = '1';
+    });
+  }
+
+  card.classList.add('q-graded', isCorrect ? 'q-is-correct' : 'q-is-wrong');
+
+  let expEl = card.querySelector('.q-instant-explain');
+  if (!expEl) {
+    expEl = document.createElement('div');
+    expEl.className = 'q-instant-explain rich-text';
+    card.appendChild(expEl);
+  }
+  const optLabels = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const correctLabel = optLabels[correctNum] ?? String(correctNum);
+  const verdict = isCorrect
+    ? `<strong>Chính xác</strong> · Đáp án ${correctLabel}`
+    : `<strong>Chưa đúng</strong> · Đáp án đúng: ${correctLabel}`;
+  const explainHtml = q.explanation
+    ? `<div class="q-instant-explain-body"><em>Lời giải:</em> ${escapeHtml(q.explanation)}</div>`
+    : '';
+  expEl.innerHTML = `<div class="q-instant-verdict">${verdict}</div>${explainHtml}`;
+  expEl.classList.remove('hidden');
+  if (window.renderMathInElement) {
+    window.renderMathInElement(expEl, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false }
+      ],
+      throwOnError: false
+    });
+  }
+}
+
+function clearInstantFeedbackAll() {
+  if (!currentTest) return;
+  currentTest.questions.forEach((q) => {
+    applyInstantFeedbackForQuestion(q, null, { lockAfter: false });
+  });
+}
+
+quizForm.addEventListener('change', (e) => {
+  const target = e.target;
+  if (target && target.matches && target.matches('input[type="radio"]')) {
+    const qid = target.name.replace(/^q_/, '');
+    const q = currentTest && currentTest.questions ? currentTest.questions.find((item) => item.id === qid) : null;
+    if (q) {
+      if (target.dataset.locked === '1') {
+        const card = quizForm.querySelector(`.q-card[data-qid="${CSS.escape(q.id)}"]`);
+        const draft = getQuizDraft(getStudentId(), currentTest.testId);
+        const lockedVal = draft && draft.answers && draft.answers[q.id] !== undefined ? draft.answers[q.id] : Number(target.value);
+        if (card) {
+          card.querySelectorAll(`input[type="radio"][name="q_${CSS.escape(q.id)}"]`).forEach((inp) => {
+            inp.checked = Number(inp.value) === Number(lockedVal);
+          });
+        }
+        return;
+      }
+      applyInstantFeedbackForQuestion(q, Number(target.value), { lockAfter: true });
+    }
+  }
   updateProgress();
   persistCurrentDraft();
 });
@@ -896,6 +1039,7 @@ if (resetDraftBtn) {
     if (!confirm('Xóa các đáp án đang làm dở của đề này để làm lại từ đầu?')) return;
     clearQuizDraft(getStudentId(), currentTest.testId);
     quizForm.reset();
+    clearInstantFeedbackAll();
     updateProgress();
     startTimer(currentTest.timeLimitMinutes, null);
     document.getElementById('submit-status').textContent = 'Đã đặt lại bài làm từ đầu.';
@@ -1152,11 +1296,65 @@ if (pasteLinkBtn) {
   });
 }
 
+
+function syncStudentCompactUI() {
+  const sid = getStudentId();
+  const sname = studentNameInput ? studentNameInput.value.trim() : '';
+  if (!studentCompactRow || !studentFormWrap) return;
+  if (sid) {
+    const label = sname ? `${sname} (${sid})` : `ID: ${sid}`;
+    if (studentCompactText) studentCompactText.textContent = label;
+    studentCompactRow.classList.remove('hidden');
+    studentFormWrap.classList.add('hidden');
+  } else {
+    studentCompactRow.classList.add('hidden');
+    studentFormWrap.classList.remove('hidden');
+  }
+}
+
+if (studentEditBtn) {
+  studentEditBtn.addEventListener('click', () => {
+    studentCompactRow.classList.add('hidden');
+    studentFormWrap.classList.remove('hidden');
+    studentIdInput.focus();
+  });
+}
+if (studentSaveBtn) {
+  studentSaveBtn.addEventListener('click', () => {
+    saveProfile(getStudentId(), studentNameInput.value.trim());
+    syncStudentCompactUI();
+    updateLocalCounter();
+    renderCatalog();
+  });
+}
+
+if (addTestBtn && addTestMenu) {
+  addTestBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = !addTestMenu.classList.contains('hidden');
+    addTestMenu.classList.toggle('hidden', isOpen);
+    addTestBtn.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+  });
+  document.addEventListener('click', (e) => {
+    if (addTestWrap && !addTestWrap.contains(e.target)) {
+      addTestMenu.classList.add('hidden');
+      addTestBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+  addTestMenu.querySelectorAll('.add-test-option').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      addTestMenu.classList.add('hidden');
+      addTestBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+}
+
 async function init() {
   const saved = getSavedProfile();
   if (saved.studentId) studentIdInput.value = normalizeStudentId(saved.studentId);
   requestPersistentStorage();
   if (saved.studentName) studentNameInput.value = saved.studentName;
+  syncStudentCompactUI();
   updateLocalCounter();
 
   try {

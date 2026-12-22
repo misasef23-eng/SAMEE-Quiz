@@ -1972,3 +1972,213 @@ body.keypad-open {
   background: var(--surface-subtle);
   font-size: 13.5px;
 }
+
+/* ===== v4.9: FOCUS-FIRST "HÔM NAY LÀM GÌ?" LAYOUT ===== */
+.hero-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.hero-compact-logo {
+  height: 30px;
+  width: auto;
+  flex-shrink: 0;
+}
+.hero-compact-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.student-card-compact {
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+.student-compact-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.student-compact-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.link-btn-inline {
+  background: transparent;
+  color: var(--primary);
+  border: none;
+  box-shadow: none;
+  padding: 2px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-btn-inline:hover { background: transparent; transform: none; opacity: 0.8; }
+.student-bar-2col {
+  grid-template-columns: 1fr 1.2fr;
+}
+@media (max-width: 640px) {
+  .student-bar-2col { grid-template-columns: 1fr; }
+}
+
+.add-test-wrap {
+  position: relative;
+}
+.add-test-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 178px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 5px;
+  box-shadow: 0 12px 24px -8px rgba(42, 38, 37, 0.16);
+  z-index: 50;
+}
+.add-test-option {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  box-shadow: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.add-test-option:hover {
+  background: var(--surface-subtle);
+  transform: none;
+}
+
+/* Next Hero Card — single standout focal point */
+.next-hero-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  margin-top: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-deep) 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 22px -10px rgba(135, 43, 46, 0.45);
+}
+.next-hero-info { min-width: 0; flex: 1; }
+.next-hero-eyebrow {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.88;
+  margin-bottom: 3px;
+}
+.next-hero-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.next-hero-meta {
+  font-size: 13px;
+  opacity: 0.88;
+  margin-top: 4px;
+}
+.next-hero-btn {
+  flex-shrink: 0;
+  background: #ffffff;
+  color: var(--primary-deep);
+  border: none;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.next-hero-btn:hover {
+  background: #fdf6f6;
+  transform: translateY(-1px);
+}
+
+.status-review {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border: 1px solid var(--bad-border);
+}
+
+@media (max-width: 580px) {
+  .next-hero-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+  .next-hero-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+/* ===== v4.9.2: INSTANT GRADING FEEDBACK (PRESERVES FORMDATA) ===== */
+.q-card.q-graded.q-is-correct {
+  border-color: var(--ok-border);
+}
+.q-card.q-graded.q-is-wrong {
+  border-color: var(--bad-border);
+}
+label.option.option-correct {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok);
+  font-weight: 600;
+}
+label.option.option-wrong {
+  background: var(--bad-bg);
+  border-color: var(--bad-border);
+  color: var(--bad);
+  font-weight: 600;
+}
+label.option.option-locked {
+  cursor: default;
+}
+.q-instant-explain {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.q-card.q-is-correct .q-instant-explain {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+.q-card.q-is-wrong .q-instant-explain {
+  background: var(--bad-bg);
+  border-color: var(--bad-border);
+  color: var(--text);
+}
+.q-instant-verdict {
+  font-size: 13.5px;
+}
+.q-instant-explain-body {
+  margin-top: 5px;
+  color: var(--text-secondary);
+}
