@@ -222,7 +222,7 @@ const SUBJECT_ICONS = {
   // Hóa học: bình tam giác (Erlenmeyer flask)
   hoa: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6"/><path d="M10 3v6.5L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9.5V3"/><path d="M6.8 15h10.4"/></svg>`,
   // Sinh học: chuỗi xoắn kép DNA
-  sinh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3c0 5 12 5 12 9s-12 4-12 9"/><path d="M18 3c0 5-12 5-12 9s12 4 12 9"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="17" x2="16" y2="17"/></svg>`,
+  sinh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`,
   // Vật lí: mô hình nguyên tử / quỹ đạo
   ly: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-35 12 12)"/></svg>`,
   // Tiếng Anh: quả địa cầu ngôn ngữ
@@ -378,72 +378,92 @@ function renderCatalog() {
       </div>`
     : '';
 
-  // 2. Việc cần làm (chỉ hiện khi không tìm kiếm và có ít nhất 1 đề đang làm dở hoặc mới giao)
-  const inProgressItems = [];
-  const newAssignedItems = [];
+  // 2. Việc cần làm: tối đa 3 ô (Ôn tập đề trước, Tiếp tục làm bài, Bắt đầu đề mới)
+  const sortedCourseTests = [...courseTests].sort((a, b) =>
+    String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
+  );
 
-  {
-    courseTests.forEach((t) => {
+  // 2a. Ôn tập đề trước: bài đã làm gần nhất trong khóa
+  const completedRows = allRows
+    .filter((r) => String(r.grade || '') === String(selectedGrade) && r.subject === selectedSubject && (!sid || r.studentId === sid))
+    .sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+  const lastCompletedRow = completedRows[0] || null;
+  const lastCompletedTest = lastCompletedRow
+    ? courseTests.find((t) => t.testId === lastCompletedRow.testId) || null
+    : null;
+
+  // 2b. Tiếp tục làm bài: bản nháp đang làm dở mới nhất trong khóa
+  const draftCandidates = courseTests
+    .map((t) => {
       const draft = draftsMap[t.testId];
       const draftAnswered = draft && draft.answers ? Object.keys(draft.answers).length : 0;
-      if (draft && draftAnswered > 0) {
-        inProgressItems.push({ test: t, draft, draftAnswered });
-      } else if ((customIdSet.has(t.testId) || t.isNew) && !attemptMap.has(t.testId)) {
-        newAssignedItems.push(t);
-      }
-    });
+      return draft && draftAnswered > 0 ? { test: t, draft, draftAnswered } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(b.draft.updatedAt || '').localeCompare(String(a.draft.updatedAt || '')));
+  const activeDraft = draftCandidates[0] || null;
 
-    // Sắp xếp đề làm dở mới nhất lên trước
-    inProgressItems.sort((a, b) =>
-      String(b.draft.updatedAt || '').localeCompare(String(a.draft.updatedAt || ''))
-    );
-    // Sắp xếp đề mới giao theo ngày mới nhất / mã đề
-    newAssignedItems.sort((a, b) =>
-      String(b.date || '').localeCompare(String(a.date || '')) ||
-      String(a.testId || a.title).localeCompare(String(b.testId || b.title), 'vi', { numeric: true })
-    );
+  // 2c. Bắt đầu đề mới: ưu tiên đề mới giao chưa làm, nếu không có thì lấy đề chưa làm đầu tiên
+  const unstartedTests = sortedCourseTests.filter(
+    (t) => !attemptMap.has(t.testId) && !(draftsMap[t.testId] && Object.keys(draftsMap[t.testId].answers || {}).length > 0)
+  );
+  const newAssignedFirst = unstartedTests.find((t) => customIdSet.has(t.testId) || t.isNew) || null;
+  const nextNewTest = newAssignedFirst || unstartedTests[0] || null;
+
+  const todoCards = [];
+
+  if (lastCompletedTest && lastCompletedRow) {
+    const s10 = Number(lastCompletedRow.total)
+      ? ((Number(lastCompletedRow.score) / Number(lastCompletedRow.total)) * 10).toFixed(1)
+      : '0.0';
+    todoCards.push(`
+      <div class="todo-card todo-review">
+        <div class="todo-info">
+          <div class="todo-title">Ôn tập đề trước: ${escapeHtml(lastCompletedTest.title)}</div>
+          <div class="todo-sub">Điểm gần nhất ${s10}/10 · ${lastCompletedRow.score}/${lastCompletedRow.total} câu</div>
+        </div>
+        <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(lastCompletedTest.testId)}">Ôn tập</button>
+      </div>`);
   }
 
-  let todoHtml = '';
-  if (inProgressItems.length || newAssignedItems.length) {
-    const draftCards = inProgressItems
-      .map(({ test: t, draftAnswered }) => {
-        const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
-        return `
-          <div class="todo-card todo-draft">
-            <div class="todo-info">
-              <div class="todo-title">Đang làm dở: ${escapeHtml(t.title)}</div>
-              <div class="todo-sub">Đã trả lời ${draftAnswered}${totalLabel} câu</div>
-            </div>
-            <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm tiếp</button>
-          </div>`;
-      })
-      .join('');
+  if (activeDraft) {
+    const t = activeDraft.test;
+    const totalLabel = t.questionsCount != null ? `/${t.questionsCount}` : '';
+    todoCards.push(`
+      <div class="todo-card todo-draft">
+        <div class="todo-info">
+          <div class="todo-title">Tiếp tục làm bài: ${escapeHtml(t.title)}</div>
+          <div class="todo-sub">Đã trả lời ${activeDraft.draftAnswered}${totalLabel} câu</div>
+        </div>
+        <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm tiếp</button>
+      </div>`);
+  }
 
-    const newCards = newAssignedItems
-      .map((t) => {
-        const metaParts = [
-          t.questionsCount != null ? `${t.questionsCount} câu` : null,
-          t.timeLimitMinutes != null ? `${t.timeLimitMinutes} phút` : null,
-          t.date ? `giao ngày ${formatShortDateVN(t.date)}` : null
-        ].filter(Boolean);
-        return `
-          <div class="todo-card todo-new">
-            <div class="todo-info">
-              <div class="todo-title">Mới giao: ${escapeHtml(t.title)}</div>
-              <div class="todo-sub">${escapeHtml(metaParts.join(' · '))}</div>
-            </div>
-            <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(t.testId)}">Làm bài</button>
-          </div>`;
-      })
-      .join('');
+  if (nextNewTest) {
+    const isAssigned = customIdSet.has(nextNewTest.testId) || nextNewTest.isNew;
+    const labelPrefix = isAssigned ? 'Mới giao' : 'Bắt đầu đề mới';
+    const metaParts = [
+      nextNewTest.questionsCount != null ? `${nextNewTest.questionsCount} câu` : null,
+      nextNewTest.timeLimitMinutes != null ? `${nextNewTest.timeLimitMinutes} phút` : null,
+      isAssigned && nextNewTest.date ? `giao ngày ${formatShortDateVN(nextNewTest.date)}` : null
+    ].filter(Boolean);
+    todoCards.push(`
+      <div class="todo-card todo-new">
+        <div class="todo-info">
+          <div class="todo-title">${labelPrefix}: ${escapeHtml(nextNewTest.title)}</div>
+          <div class="todo-sub">${escapeHtml(metaParts.join(' · '))}</div>
+        </div>
+        <button type="button" class="todo-btn start-test-btn" data-testid="${escapeHtml(nextNewTest.testId)}">Làm bài</button>
+      </div>`);
+  }
 
-    todoHtml = `
+  const todoHtml = todoCards.length
+    ? `
       <div class="catalog-section">
         <div class="catalog-section-label">Việc cần làm</div>
-        <div class="todo-list">${draftCards}${newCards}</div>
-      </div>`;
-  }
+        <div class="todo-list">${todoCards.slice(0, 3).join('')}</div>
+      </div>`
+    : '';
 
   const filtered = courseTests;
 

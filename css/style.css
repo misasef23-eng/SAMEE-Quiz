@@ -1511,6 +1511,12 @@ body.keypad-open {
 }
 .todo-draft .todo-title { color: #7a4a00; }
 .todo-draft .todo-sub { color: #9a6510; }
+.todo-review {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+}
+.todo-review .todo-title { color: var(--text); }
+.todo-review .todo-sub { color: var(--muted); }
 
 .todo-new {
   background: #eef6ff;

@@ -141,12 +141,19 @@ export function initLayout(activePage = 'quiz') {
             </div>
 
             <div class="footer-col">
-              <h4>Thông tin & Liên hệ</h4>
+              <h4>Thông tin liên hệ</h4>
               <ul class="footer-info-list">
-                <li><strong>Phụ trách:</strong> ${CONFIG.CONTACT.teacher}</li>
-                <li><strong>Kênh hỗ trợ:</strong> ${CONFIG.CONTACT.channel}</li>
-                <li><strong>Email:</strong> ${CONFIG.CONTACT.email}</li>
-                <li><strong>Khu vực:</strong> ${CONFIG.CONTACT.location}</li>
+                <li><strong>Email:</strong> <a href="mailto:misasef23@gmail.com">misasef23@gmail.com</a></li>
+                <li><strong>Github:</strong> <a href="https://github.com/misasef23-eng" target="_blank" rel="noopener">github.com/misasef23-eng</a></li>
+                <li><strong>Tiktok:</strong> <a href="https://www.tiktok.com/@misasef23" target="_blank" rel="noopener">@misasef23</a></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <h4>Sản phẩm khác</h4>
+              <ul class="footer-info-list">
+                <li><a href="https://vocabhabit.pages.dev/" target="_blank" rel="noopener">VocabHabit</a></li>
+                <li><a href="https://misasef23-eng.github.io/Math-Gear/" target="_blank" rel="noopener">Math-Gear</a></li>
               </ul>
             </div>
           </div>
