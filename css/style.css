@@ -1839,15 +1839,7 @@ body.keypad-open {
   flex-shrink: 0;
 }
 
-@media (max-width: 580px) {
-  .course-picker,
-  .course-trigger {
-    width: 100%;
-  }
-  .course-menu {
-    width: 100%;
-  }
-}
+
 
 /* ===== v4.8: CLEAN REPORT LAYOUT ===== */
 .empty-report-state {
@@ -2123,13 +2115,62 @@ body.keypad-open {
 }
 
 @media (max-width: 580px) {
+  /* 1. Giữ chọn môn + Thêm đề trên cùng 1 hàng gọn */
+  .catalog-header {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .course-picker,
+  .course-trigger {
+    width: auto;
+  }
+  .course-menu {
+    width: max-content;
+    min-width: 196px;
+    max-width: calc(100vw - 48px);
+  }
+  .add-test-wrap {
+    flex-shrink: 0;
+  }
+
+  /* 2. Chống auto-zoom iOS Safari cho ô nhập liệu & tránh tràn nút Nhận đề */
+  #student-id,
+  #student-name,
+  #paste-link-input {
+    font-size: 16px;
+  }
+  .paste-link-row input {
+    min-width: 0;
+  }
+
+  /* 3. Thu mảnh banner đầu trang trên màn hình hẹp */
+  .hero-compact {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .hero-compact-logo {
+    height: 24px;
+  }
+  .hero-compact-text {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  /* 4. Tối ưu chiều cao thẻ Bài tiếp theo để lộ tiến độ & chương đang học */
   .next-hero-card {
     flex-direction: column;
     align-items: stretch;
-    padding: 16px;
+    gap: 10px;
+    padding: 14px;
+  }
+  .next-hero-title {
+    font-size: 16px;
   }
   .next-hero-btn {
     width: 100%;
+    padding: 9px 14px;
     text-align: center;
   }
 }
