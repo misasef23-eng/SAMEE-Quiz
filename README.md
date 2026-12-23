@@ -1,94 +1,121 @@
-# SAMEE Quiz (v4.0)
+# SAMEE Quiz
 
-Ứng dụng web (hỗ trợ cài đặt PWA & làm bài offline) kiểm tra kiến thức sau mỗi buổi học, phân loại theo **Khối lớp (ưu tiên Lớp 12) → Môn học (Toán, Hóa, Sinh) → Chương/Chủ đề**, tích hợp **Hệ thống quản lý & chia sẻ file đề trực tiếp qua Zalo / Messenger** và trang **Kết quả** xuất báo cáo PDF khổ A4.
+> *Một câu hỏi hôm nay, một bước tiến ngày mai — One quest, one future.*
 
----
+**SAMEE Quiz** là ứng dụng web luyện tập và kiểm tra trắc nghiệm sau buổi học dành cho **Học sinh** và **Giáo viên** (hỗ trợ Toán, Hóa, Sinh lớp 11 & 12). Ứng dụng chạy hoàn toàn trên trình duyệt, không cần máy chủ, hỗ trợ cài đặt như app (**PWA**) và làm bài **offline**.
 
-## 1. Luồng sử dụng khép kín (không cần đụng code hay GitHub)
-
-### Giáo viên tạo & gửi đề
-1. Chọn vai trò **Giáo viên** → mở mục **Quản lý đề** trên thanh Header.
-2. Soạn đề bằng **Dán nhanh cả đề** (gõ công thức LaTeX 1 dấu `\` bình thường, đánh dấu `*` trước đáp án đúng) hoặc nhập từng câu kèm **xem trước KaTeX**.
-3. Bấm **Lưu vào kho đề** hoặc **Lưu & Chia sẻ (Zalo / Mess)**:
-   - Trên **iPhone / Android:** Mở thẳng bảng Share Sheet để gửi file đề `.json` vào nhóm **Zalo / Messenger / AirDrop**.
-   - Trên **máy tính:** Tự tải file `.json` về máy để kéo thả thẳng vào Zalo / Messenger.
-4. Trong danh sách **Quản lý kho đề**, giáo viên có thể **Chia sẻ**, **Tải file**, **Sửa**, **Xóa**, **Chia sẻ cả bộ đề** hoặc **Nhập file đề (.json)** bất cứ lúc nào.
-
-### Học sinh nhập đề & gửi kết quả
-1. Tải file đề `.json` giáo viên gửi trên Zalo / Messenger về điện thoại hoặc máy tính.
-2. Mở **SAMEE Quiz** → nhập **Mã số học sinh** → bấm **+ Nhập đề từ GV** → chọn file đề vừa tải.
-3. Hệ thống tự động đưa đề vào đúng Khối / Môn / Chương và chuyển thẳng tới đề đó → bấm **Làm bài →**.
-4. Làm xong bấm **Chia sẻ kết quả** để gửi lại file điểm cho giáo viên qua Zalo / Messenger / AirDrop.
-
-### Giáo viên tổng kết tuần / tháng
-1. Vào mục **Kết quả** → bấm **Nhập dữ liệu HS** (chọn 1 hoặc nhiều file học sinh gửi cùng lúc, hệ thống tự lọc trùng).
-2. Lọc theo **Khối**, **Môn học**, **Mã HS**, **Bài kiểm tra** và **kỳ báo cáo** (Tuần này / Tuần trước theo lịch T2–CN, Tháng này / Tháng trước, 7 hoặc 30 ngày gần nhất, hoặc chọn khoảng ngày bất kỳ); bấm vào từng dòng để xem chi tiết từng câu làm (hỗ trợ cả đề tự tạo).
-3. Gõ **Nhận xét của giáo viên** → bấm **Xuất PDF** gửi phụ huynh.
+![Giao diện SAMEE Quiz](./assets/demo.jpg)
 
 ---
 
-## 2. Cấu trúc thư mục
+## Tính năng nổi bật
+
+### Dành cho Học sinh (mặc định khi mở web)
+* **Màn hình tập trung:** Tự động gom việc cần làm theo thứ tự **Ôn tập → Làm tiếp → Đề mới**, kèm thanh tiến độ khóa học và danh sách đề thu gọn theo từng chương.
+* **Chấm điểm ngay lập tức:** Chọn đáp án là biết ngay đúng/sai (tô xanh/đỏ), khóa câu đã chọn và hiển thị lời giải chi tiết (hỗ trợ công thức Toán/Hóa/Sinh chuẩn **KaTeX**).
+* **Tự động lưu bài làm dở:** Thoát ra hay tắt trình duyệt vẫn giữ nguyên các câu đã làm để quay lại làm tiếp.
+* **Đánh dấu câu cần nhớ (`★ Câu đã lưu`):** Gắn sao các câu hay hoặc câu khó để mở ôn lại riêng bất cứ lúc nào mà không ảnh hưởng điểm số.
+* **Gửi kết quả bằng ảnh kèm mã QR:** Xuất ảnh thẻ kết quả có sẵn mã QR để gửi nhanh cho thầy/cô qua Zalo, Messenger hoặc AirDrop.
+* **Theo dõi kết quả & luyện lại câu sai:** Mục **Kết quả** tự thống kê 3 chuyên đề sai nhiều nhất, gom các câu hay sai để làm lại và lưu toàn bộ lịch sử bài làm.
+
+### Dành cho Giáo viên (tự chuyển vai trò ở góc phải trên)
+* **Soạn & quản lý đề ngay trên web (`Quản lý đề`):** Hỗ trợ dán nhanh cả đề (gõ LaTeX bình thường, đánh dấu `*` trước đáp án đúng) hoặc nhập từng câu có xem trước công thức.
+* **Gửi đề không cần đụng code:** Tạo **link đề** (học sinh bấm link là vào thẳng bài) hoặc xuất **file `.json`** gửi trực tiếp qua Zalo / Messenger.
+* **Nhập điểm từ ảnh QR / tin nhắn / file:** Tải ảnh kết quả có mã QR học sinh gửi lên (tự quét bằng `jsQR`) hoặc dán tin nhắn/nhập nhiều file cùng lúc, hệ thống tự lọc trùng.
+* **Xuất báo cáo PDF gói gọn 1 trang A4:** Lọc kết quả theo khối, môn, học sinh, tuần/tháng; thêm **Nhận xét của giáo viên** và in/xuất PDF gửi phụ huynh.
+
+---
+
+## Hướng dẫn sử dụng nhanh
+
+### 1. Học sinh
+1. Mở web **SAMEE Quiz** (có thể bấm **Cài ứng dụng** để đưa ra màn hình chính điện thoại).
+2. Nhập **ID học sinh** và **Họ và tên** ở lần đầu tiên rồi bấm **Lưu**.
+3. Chọn môn học (Toán / Hóa / Sinh) và bấm **Bắt đầu** để làm bài; hoặc bấm **Thêm đề ▾** để dán link/nhập file đề thầy cô gửi.
+4. Làm xong bấm **Nộp bài kiểm tra**, sau đó dùng nút **Gửi kết quả cho thầy/cô** để gửi ảnh QR hoặc tin nhắn báo điểm.
+
+### 2. Giáo viên
+1. Bấm nút vai trò ở góc trên bên phải → chuyển sang **Giáo viên**.
+2. Vào **Quản lý đề** để soạn đề mới, chỉnh sửa kho đề và chia sẻ link/file `.json` cho lớp.
+3. Vào **Kết quả** → nhập ảnh QR / tin nhắn / file kết quả học sinh gửi → lọc theo kỳ báo cáo, ghi nhận xét và bấm **Xuất PDF**.
+
+---
+
+## Dành cho Developer
+
+### Kiến trúc & Công nghệ
+* **Zero-backend Static PWA:** Thuần HTML5, CSS3, ES Modules (JavaScript), không cần bước build (`npm`/`webpack`).
+* **Lưu trữ cục bộ:** `localStorage` (hồ sơ học sinh, kết quả, bản nháp bài làm, kho đề tùy chỉnh, câu hỏi yêu thích) kết hợp `Service Worker` (`sw.js`) cache tài nguyên tĩnh để hoạt động offline.
+* **Thư viện sử dụng:**
+  * [KaTeX](https://katex.org/) (CDN) để hiển thị công thức toán học.
+  * `js/vendor/qrcode.js` & `js/vendor/jsQR.js` (nhúng cục bộ) để tạo và đọc mã QR ngay trên trình duyệt.
+
+### Cấu trúc thư mục
 ```text
 samee-quiz/
-├── .nojekyll                    # Đảm bảo GitHub Pages phục vụ đầy đủ file tĩnh
-├── manifest.json                # Cấu hình cài đặt PWA ra màn hình chính
-├── sw.js                        # Service Worker hỗ trợ làm bài offline
-├── index.html                   # Trang làm bài & nút "+ Nhập đề từ GV"
-├── dashboard.html               # Trang Kết quả: biểu đồ, xem chi tiết, nhận xét & xuất PDF
-├── editor.html                  # Trang Quản lý & Tạo đề (chỉ hiện với Giáo viên)
-├── assets/                      # Logo & bộ 5 App Icon PWA (#a23c3e)
-├── css/style.css                # Giao diện đỏ đô – giấy ấm (#f6f5f3) + @media print A4
+├── .nojekyll               # Đảm bảo GitHub Pages phục vụ đầy đủ file tĩnh
+├── manifest.json           # Cấu hình cài đặt PWA
+├── sw.js                   # Service Worker (cache offline)
+├── index.html              # Trang làm bài (Học sinh)
+├── dashboard.html          # Trang Kết quả, thống kê & xuất báo cáo PDF A4
+├── editor.html             # Trang Quản lý & Soạn đề (Giáo viên)
+├── assets/                 # Logo, icon PWA và ảnh demo (assets/demo.jpg)
+├── css/
+│   └── style.css           # Giao diện tối giản, tối ưu mobile (iPhone) & @media print A4
 ├── js/
-│   ├── config.js                # Cấu hình Khối, Môn, thông tin liên hệ
-│   ├── layout.js                # Header, Footer, Modal chọn vai trò & hướng dẫn
-│   ├── pwa.js                   # Đăng ký Service Worker & cài ứng dụng
-│   ├── util.js                  # Escape HTML an toàn, chuẩn hóa Mã HS (HS01 = hs01 = "HS 01")
-│   ├── analytics.js             # Tính kỳ báo cáo theo lịch, tỷ lệ đúng theo chuyên đề
-│   ├── api.js                   # Quản lý kho đề cục bộ, chia sẻ file (Web Share API) & kết quả
-│   ├── quiz.js                  # Kho đề 3 tầng (gộp đề sẵn + đề nhập từ GV) & chấm điểm KaTeX
-│   ├── dashboard.js             # Thống kê tuần/tháng, biểu đồ Chart.js & xuất PDF
-│   └── editor.js                # Quản lý file đề + Trình soạn đề dán nhanh / KaTeX
-├── tests/                       # Bộ đề mẫu đi kèm sẵn (Lớp 12 & Lớp 11 — Toán, Hóa, Sinh)
-└── backend/Code.gs              # Google Apps Script (trạng thái chờ, bật khi cần đồng bộ online)
+│   ├── config.js           # Phiên bản, danh sách Khối/Môn, chế độ lưu trữ (local/sheets)
+│   ├── layout.js           # Header, Footer, chuyển đổi vai trò Học sinh / Giáo viên
+│   ├── pwa.js              # Đăng ký Service Worker & nút Cài ứng dụng
+│   ├── api.js              # Lưu trữ cục bộ (kết quả, bản nháp, kho đề, hồ sơ)
+│   ├── quiz.js             # Kho đề, chấm điểm tức thì, khôi phục bản nháp & nộp bài
+│   ├── fav.js              # Đánh dấu & ôn lại câu hỏi yêu thích (★)
+│   ├── image.js            # Vẽ thẻ ảnh kết quả kèm mã QR & quét QR từ ảnh
+│   ├── share.js            # Mã hóa/giải mã link đề và tin nhắn kết quả
+│   ├── send.js             # Điều phối gửi kết quả (Web Share API / copy / tải file)
+│   ├── codec.js            # Nén/giải nén dữ liệu chia sẻ
+│   ├── analytics.js        # Tính kỳ báo cáo theo lịch & thống kê chuyên đề yếu
+│   ├── dashboard.js        # Logic trang Kết quả, xem chi tiết bài làm & in PDF
+│   ├── editor.js           # Trình soạn đề (dán nhanh, xem trước KaTeX, xuất/nhập JSON)
+│   ├── util.js             # Escape HTML & chuẩn hóa mã học sinh
+│   └── vendor/             # qrcode.js & jsQR.js
+├── tests/                  # Kho đề JSON mẫu (index.json + thư mục theo khối/môn)
+└── backend/
+    └── Code.gs             # Google Apps Script (dự phòng khi muốn bật STORAGE_MODE: 'sheets')
 ```
 
----
+### Chạy thử cục bộ (Local)
+Do sử dụng ES Modules và `fetch()` đọc file JSON trong `tests/`, cần chạy qua một web server tĩnh:
 
-## 3. Chạy thử & Deploy
-- **Chạy thử trên máy:**
-  ```bash
-  cd samee-quiz
-  python3 -m http.server 8000
-  ```
-  Truy cập `http://localhost:8000/`.
-- **Deploy GitHub Pages / Cloudflare Pages:** Đẩy toàn bộ nội dung **bên trong** thư mục `samee-quiz/` lên thư mục gốc của repo (chỉ cần deploy web 1 lần, từ đó về sau giáo viên tạo và chia sẻ đề hoàn toàn qua giao diện web).
+```bash
+python3 -m http.server 8000
+```
+Sau đó mở trình duyệt tại `http://localhost:8000/`.
 
+### Deploy
+* **GitHub Pages / Cloudflare Pages:** Đẩy toàn bộ mã nguồn lên nhánh chính (root) và bật Pages. Không cần cấu hình build command.
+* **Cập nhật phiên bản:** Khi sửa CSS/JS, tăng phiên bản ở `CACHE_NAME` trong `sw.js`, `VERSION` trong `js/config.js` và tham số `?v=` trong các file HTML để trình duyệt tự làm mới cache.
 
----
-
-## 4. Ghi chú bản v3.9
-- **Sửa lỗi hiển thị công thức:** ký tự `<` `>` trong đề (vd. `$a<b$`) không còn làm mất nội dung ở phía học sinh và dashboard; tên/mã học sinh trong file nhập cũng được xử lý an toàn.
-- **Soạn đề:** báo lỗi khi câu nào chưa chọn đáp án đúng (không còn mặc định A); báo khi đáp án trống; dòng kiểu `2) ...` nằm trong đề bài không còn bị nhận nhầm là câu mới.
-- **Mã học sinh** tự chuẩn hóa (bỏ khoảng trắng, chữ hoa).
-- **An toàn dữ liệu:** xin trình duyệt lưu dữ liệu bền; nhắc học sinh gửi kết quả khi có ≥ 3 bài chưa gửi hoặc đã quá 7 ngày chưa gửi.
-- **Dashboard:** kỳ báo cáo theo tuần/tháng lịch (so sánh với kỳ liền trước), xu hướng điểm từng học sinh (kèm trung bình các bạn), tỷ lệ đúng theo chuyên đề, bảng tổng hợp theo học sinh.
-- Lưu ý: thống kê theo chuyên đề cần đối chiếu bài làm với đề; nếu đề đã bị sửa số câu hoặc bị xóa thì bài làm đó được bỏ qua ở biểu đồ chuyên đề (dashboard có ghi chú số bài bị bỏ qua).
-
-
----
-
-## 5. Ghi chú bản v4.0: gửi đề bằng link, nhận kết quả bằng tin nhắn
-**Giáo viên**
-1. Soạn đề → bấm **Lưu & Gửi link cho HS** (hoặc **Gửi link** trong kho đề) → bấm **Chia sẻ** để mở Zalo/Messenger, hoặc **Sao chép tin nhắn** rồi dán vào nhóm lớp.
-2. Lần đầu: mở mục **Địa chỉ web lớp học** và nhập địa chỉ web đã đưa lên mạng (GitHub Pages, Netlify, Cloudflare Pages...). Nếu đang mở web trên máy cá nhân (localhost) thì học sinh không mở được link.
-3. Khi học sinh gửi kết quả: vào **Kết quả → Dán kết quả từ tin nhắn**, sao chép các tin nhắn học sinh gửi (dán nhiều tin một lúc được) rồi bấm **Nhập kết quả**. Bài trùng tự bỏ qua; mã bị cắt/thiếu ký tự được báo lỗi.
-
-**Học sinh**
-1. Bấm link giáo viên gửi → màn hình "Đã nhận đề" → nhập Mã HS (một lần) → **Làm bài ngay**.
-2. Làm xong bấm **Gửi cho thầy/cô** → chọn Zalo/Messenger → gửi. Nếu máy không có khung chia sẻ, tin nhắn được sao chép để dán vào.
-3. Lưu ý: link mở trong Zalo/Messenger sẽ chạy trong trình duyệt riêng của app đó; app có cảnh báo và gợi ý mở bằng Safari/Chrome. Luôn bấm **Gửi cho thầy/cô** ngay sau khi làm xong.
-
-**Kỹ thuật**
-- Đề được nén vào phần `#t=...` của link (không gửi lên máy chủ nào). Kết quả là chuỗi `SQR1.<dữ liệu nén>.<mã kiểm tra>`.
-- Link/tin nhắn dài: đề 15 đến 20 câu nhiều công thức có thể dài 3 đến 5 nghìn ký tự. Messenger nhận được; Zalo có thể giới hạn độ dài tin nhắn. Trang Soạn đề hiển thị số ký tự và cảnh báo; luôn còn nút **Tải file** và **Nhập file đề** làm phương án dự phòng.
-- Gửi file (.json) vẫn dùng được như trước.
+### Định dạng file đề JSON (`tests/`)
+Mỗi đề trong `tests/lop-XX/<mon>/*.json` có cấu trúc:
+```json
+{
+  "testId": "SINH11-C4-B01",
+  "grade": "11",
+  "subject": "Sinh",
+  "chapter": "Chương 4: Sinh sản ở sinh vật",
+  "title": "Bài 24: Khái quát về sinh sản ở sinh vật",
+  "date": "2026-12-22",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "mcq",
+      "tag": "Khái quát sinh sản",
+      "question": "Nội dung câu hỏi (hỗ trợ $LaTeX$)...",
+      "options": ["Đáp án A", "Đáp án B", "Đáp án C", "Đáp án D"],
+      "answer": 1,
+      "explanation": "Lời giải chi tiết..."
+    }
+  ]
+}
+```
+Sau khi thêm file đề mới, khai báo đường dẫn tương ứng vào `tests/index.json` để đề tự động hiển thị trên kho đề.
