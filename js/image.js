@@ -70,3 +70,43 @@ export async function readQrFromImage(file) {
   g.drawImage(img, 0, 0);
   return window.jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data || '';
 }
+
+// Quét QR trực tiếp bằng camera; trả về nội dung mã, hoặc '' nếu người dùng đóng
+export async function scanQrFromCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
+  const box = document.createElement('div');
+  box.className = 'modal-backdrop no-print';
+  box.style.zIndex = 1000;
+  box.innerHTML = `<div class="modal" style="max-width:480px;">
+    <video playsinline muted style="width:100%;border-radius:8px;background:#000;"></video>
+    <p class="muted" style="font-size:13px;">Đưa mã QR của học sinh vào khung hình.</p>
+    <button type="button" class="secondary">Đóng</button></div>`;
+  document.body.appendChild(box);
+  const video = box.querySelector('video');
+  const canvas = document.createElement('canvas');
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (text) => {
+      if (done) return;
+      done = true;
+      stream.getTracks().forEach((t) => t.stop());
+      box.remove();
+      resolve(text);
+    };
+    const tick = () => {
+      if (done) return;
+      if (video.videoWidth) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        g.drawImage(video, 0, 0);
+        const code = window.jsQR(g.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+        if (code?.data.includes('SQR1')) return finish(code.data);
+      }
+      setTimeout(tick, 200);
+    };
+    box.querySelector('button').addEventListener('click', () => finish(''));
+    video.srcObject = stream;
+    video.play().then(tick).catch(() => finish(''));
+  });
+}

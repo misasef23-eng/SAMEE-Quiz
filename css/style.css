@@ -2261,3 +2261,10 @@ label.option.option-locked {
   .rp-tile { padding: 4px 8px; } .rp-tile b { font-size: 15px; }
   .heatmap { grid-template-rows: repeat(7, 9px); grid-auto-columns: 9px; gap: 2px; }
 }
+
+/* Vai Giáo viên: ẩn các chỗ gửi kết quả (chỉ dành cho học sinh) */
+body[data-role="teacher"] :is(#share-btn, #export-reminder, #send-status, #result-image-btn, #result-share-btn, #result-copy-btn, #result-export-btn, #result-send-status) { display: none !important; }
+
+.footer-compact { text-align: center; display: grid; gap: 6px; font-size: 13.5px; }
+.footer-compact .footer-link-btn { font: inherit; }
+.footer-compact a { color: inherit; }

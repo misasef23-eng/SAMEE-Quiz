@@ -819,7 +819,7 @@ importInput.addEventListener('change', async (e) => {
 });
 
 // ===== DÁN KẾT QUẢ TỪ TIN NHẮN =====
-import { sendResultsImage, readQrFromImage } from './image.js';
+import { sendResultsImage, readQrFromImage, scanQrFromCamera } from './image.js';
 
 const pasteBtn = document.getElementById('paste-btn');
 const pasteModal = document.getElementById('paste-modal');
@@ -899,6 +899,14 @@ async function init() {
   render();
 }
 
+document.getElementById('camera-scan').addEventListener('click', async () => {
+  try {
+    const text = await scanQrFromCamera();
+    if (text) importFromPastedText(text);
+  } catch {
+    showPasteResult('Không mở được camera. Hãy cho phép quyền camera, mở bằng Safari/Chrome, hoặc dùng "Nhập từ ảnh".');
+  }
+});
 document.getElementById('image-input').addEventListener('change', async (e) => {
   let text = '';
   for (const file of e.target.files) text += `${await readQrFromImage(file).catch(() => '')}\n`;

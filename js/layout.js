@@ -4,19 +4,44 @@ import { initPWA } from './pwa.js';
 
 const INFO_CONTENT = {
   guide: {
-    title: 'Hướng dẫn sử dụng SAMEE Quiz',
+    title: 'Hướng dẫn sử dụng',
     html: `
-      <p><strong>1. Dành cho Học sinh:</strong></p>
+      <p>Bấm nút ở góc trên bên phải để chọn bạn là <strong>Học sinh</strong> hay <strong>Giáo viên</strong>.</p>
+
+      <h4>Dành cho học sinh</h4>
+      <p><strong>Làm bài</strong></p>
+      <ol>
+        <li>Lần đầu: nhập <strong>mã học sinh</strong> thầy cô cho và họ tên, rồi bấm <strong>Xong</strong>.</li>
+        <li>Bấm vào link đề thầy cô gửi, hoặc chọn một bài trong danh sách.</li>
+        <li>Chọn đáp án là biết đúng hay sai ngay, kèm lời giải. Mỗi câu chỉ chọn một lần.</li>
+        <li>Làm xong bấm nút nộp bài ở cuối trang.</li>
+      </ol>
+      <p><strong>Gửi kết quả</strong></p>
+      <ol>
+        <li>Bấm <strong>Gửi ảnh kết quả</strong>.</li>
+        <li>Bấm <strong>Tải ảnh</strong> (hoặc nhấn giữ vào ảnh để lưu), rồi gửi ảnh cho thầy cô qua Zalo.</li>
+      </ol>
+      <p><strong>Ôn lại:</strong> gặp câu hay hoặc khó, bấm <strong>☆ Lưu câu</strong>. Sau đó ôn ở mục <strong>★ Câu đã lưu</strong> trên trang Làm bài.</p>
+
+      <h4>Dành cho giáo viên</h4>
+      <p><strong>Tạo và giao đề</strong></p>
+      <ol>
+        <li>Vào <strong>Quản lý đề</strong>, bấm <strong>+ Soạn đề mới</strong>.</li>
+        <li>Nhập câu hỏi, đánh dấu đáp án đúng, thêm lời giải.</li>
+        <li>Bấm <strong>Lưu &amp; Gửi link cho HS</strong>, rồi dán link vào nhóm lớp.</li>
+      </ol>
+      <p><strong>Nhận kết quả</strong></p>
+      <ol>
+        <li>Vào <strong>Kết quả</strong>, bấm <strong>Dán kết quả từ tin nhắn</strong>.</li>
+        <li>Chọn một cách: <strong>Quét camera</strong>, <strong>Nhập từ ảnh</strong>, hoặc dán tin nhắn rồi bấm <strong>Nhập kết quả</strong>.</li>
+      </ol>
+      <p><strong>Gửi báo cáo cho phụ huynh:</strong> ở trang <strong>Kết quả</strong>, chọn đúng một học sinh, viết nhận xét, bấm <strong>Xuất PDF</strong>.</p>
+
+      <h4>Cần nhớ</h4>
       <ul>
-        <li>Nhập <strong>Mã số học sinh</strong> được giáo viên cấp (ví dụ: <code>387420489</code>) — hệ thống tự ghi nhớ cho các lần sau.</li>
-        <li>Khi giáo viên gửi file đề qua <strong>Zalo / Messenger</strong>, bấm nút <strong>+ Nhập đề từ GV</strong> trên trang chủ để đưa đề vào kho và làm bài ngay.</li>
-        <li>Làm xong bấm <strong>Chia sẻ kết quả</strong> để gửi lại file điểm cho giáo viên qua Zalo, Messenger hoặc AirDrop.</li>
-      </ul>
-      <p><strong>2. Dành cho Giáo viên:</strong></p>
-      <ul>
-        <li>Chọn vai trò <strong>Giáo viên</strong> để mở mục <strong>Quản lý đề</strong> (Tạo đề) và đầy đủ quyền tại mục <strong>Kết quả</strong>.</li>
-        <li>Tại <strong>Quản lý đề</strong>: soạn hoặc dán nhanh đề, bấm <strong>Lưu vào kho đề</strong> rồi bấm <strong>Chia sẻ</strong> để gửi file đề trực tiếp qua Zalo / Messenger cho học sinh.</li>
-        <li>Tại <strong>Kết quả</strong>: bấm <strong>Nhập dữ liệu HS</strong> để gộp file điểm học sinh gửi lại (tự lọc trùng), thêm <strong>Nhận xét</strong> và bấm <strong>Xuất PDF</strong>.</li>
+        <li>Dữ liệu nằm trên máy bạn đang dùng. Đổi máy hoặc xóa dữ liệu trình duyệt là mất.</li>
+        <li>Giáo viên nên bấm <strong>Sao lưu</strong> ở trang Kết quả mỗi tuần.</li>
+        <li>Camera hoặc tải ảnh không chạy trong Zalo: mở web bằng Safari hoặc Chrome.</li>
       </ul>
     `
   },
@@ -31,13 +56,20 @@ const INFO_CONTENT = {
     `
   },
   privacy: {
-    title: 'Chính sách bảo mật',
+    title: 'Điều khoản & bảo mật',
     html: `
       <p><strong>SAMEE Quiz</strong> tôn trọng quyền riêng tư của học sinh và giáo viên:</p>
       <ul>
         <li>Kết quả bài làm được lưu trực tiếp trên thiết bị của người dùng để theo dõi tiến độ thuận tiện.</li>
         <li>Hệ thống không thu thập dữ liệu ngầm, không hiển thị quảng cáo và không chia sẻ thông tin với bên thứ ba.</li>
         <li>Học sinh chủ động chia sẻ file kết quả cho giáo viên khi có yêu cầu tổng kết định kỳ.</li>
+        <li>Camera chỉ được dùng khi giáo viên bấm quét mã QR; hình ảnh được xử lý ngay trên máy, không lưu và không gửi đi.</li>
+      </ul>
+      <h4>Điều khoản sử dụng</h4>
+      <ul>
+        <li>Học sinh sử dụng đúng Mã số học sinh cá nhân để việc thống kê tiến độ tuần/tháng được chính xác.</li>
+        <li>Nội dung đề kiểm tra và lời giải thuộc bản quyền biên soạn của giáo viên phụ trách lớp học, chỉ dùng cho mục đích học tập nội bộ.</li>
+        <li>Khuyến nghị không xóa dữ liệu trình duyệt trước khi đã chia sẻ kết quả gửi giáo viên.</li>
       </ul>
     `
   },
@@ -108,60 +140,10 @@ export function initLayout(activePage = 'quiz') {
     const year = new Date().getFullYear();
     footerMount.innerHTML = `
       <footer class="site-footer no-print">
-        <div class="footer-inner">
-          <div class="footer-grid">
-            <div class="footer-brand-col">
-              <div class="footer-brand-name">${CONFIG.APP_NAME}</div>
-              <p class="footer-tagline">Học tập hiệu quả qua từng buổi học.</p>
-              <p class="footer-desc">
-                Hệ thống kiểm tra ngắn sau mỗi buổi học theo Khối lớp, Môn học và Chương — giúp học sinh củng cố kiến thức vững chắc và theo dõi tiến bộ rõ ràng.
-              </p>
-            </div>
-
-            <div class="footer-col">
-              <h4>Khám phá</h4>
-              <ul>
-                <li><a href="./index.html">Kho đề kiểm tra</a></li>
-                <li><a href="./dashboard.html">Kết quả học tập</a></li>
-                <li class="teacher-only"><a href="./editor.html">Quản lý & Tạo đề</a></li>
-                <li><button type="button" class="footer-link-btn" data-info="guide">Hướng dẫn sử dụng</button></li>
-                <li><button type="button" class="footer-link-btn" id="footer-role-btn">Đổi vai trò (HS / GV)</button></li>
-                <li><button type="button" class="footer-link-btn" id="footer-install-btn">Cài như một ứng dụng</button></li>
-                <li><button type="button" class="footer-link-btn" data-info="roadmap">Lộ trình cập nhật</button></li>
-              </ul>
-            </div>
-
-            <div class="footer-col">
-              <h4>Chính sách</h4>
-              <ul>
-                <li><button type="button" class="footer-link-btn" data-info="privacy">Chính sách bảo mật</button></li>
-                <li><button type="button" class="footer-link-btn" data-info="terms">Điều khoản sử dụng</button></li>
-                <li><button type="button" class="footer-link-btn" data-info="terms">Quy chuẩn làm bài</button></li>
-              </ul>
-            </div>
-
-            <div class="footer-col">
-              <h4>Thông tin liên hệ</h4>
-              <ul class="footer-info-list">
-                <li><strong>Email:</strong> <a href="mailto:misasef23@gmail.com">misasef23@gmail.com</a></li>
-                <li><strong>Github:</strong> <a href="https://github.com/misasef23-eng" target="_blank" rel="noopener">github.com/misasef23-eng</a></li>
-                <li><strong>Tiktok:</strong> <a href="https://www.tiktok.com/@misasef23" target="_blank" rel="noopener">@misasef23</a></li>
-              </ul>
-            </div>
-
-            <div class="footer-col">
-              <h4>Sản phẩm khác</h4>
-              <ul class="footer-info-list">
-                <li><a href="https://vocabhabit.pages.dev/" target="_blank" rel="noopener">VocabHabit</a></li>
-                <li><a href="https://misasef23-eng.github.io/Math-Gear/" target="_blank" rel="noopener">Math-Gear</a></li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="footer-bottom">
-            <span>© ${year} ${CONFIG.APP_NAME}. Bảo lưu mọi quyền.</span>
-            <span>Học tốt mỗi ngày • Đồng hành cùng học sinh</span>
-          </div>
+        <div class="footer-inner footer-compact">
+          <div><strong>${CONFIG.APP_NAME}</strong> · <a href="mailto:misasef23@gmail.com">misasef23@gmail.com</a> · <a href="https://www.tiktok.com/@misasef23" target="_blank" rel="noopener">TikTok</a></div>
+          <div><a href="https://vocabhabit.pages.dev/" target="_blank" rel="noopener">VocabHabit</a> · <a href="https://misasef23-eng.github.io/Math-Gear/" target="_blank" rel="noopener">Math-Gear</a> · <button type="button" class="footer-link-btn" data-info="privacy">Điều khoản & bảo mật</button> · <button type="button" class="footer-link-btn" id="footer-install-btn">Cài ứng dụng</button></div>
+          <div>© ${year} ${CONFIG.APP_NAME}</div>
         </div>
       </footer>
 
